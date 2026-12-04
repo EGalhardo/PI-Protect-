@@ -832,7 +832,7 @@ INTERVIEW_PATTERNS = {
     "software": r"\b(aplicac\w*|software|programa\w*|codigo\w*|app|apps|plataforma\w*|website|sites?|sistema informatic\w*|informatic\w*)\b",
     "brand": r"\b(nome\w*|marca\w*|designac\w*|denominac\w*|slogan\w*)\b",
     "logo": r"\b(logotipo\w*|logo\w*|identidade visual|simbolo\w*|icone\w*)\b",
-    "design": r"\b(interface\w*|design|aspeto\w*|desenho\w*|embalagem\w*|ecra\w*|visual)\b",
+    "design": r"\b(interface\w*|design|aspeto\w*|desenho\w*|embalagem\w*|ecra\w*)\b",
     "technical": r"\b(invent\w*|invenc\w*|metodo\w*|processo tecnic\w*|equipament\w*|maquina\w*|dispositivo\w*|tecnolog\w*|patente\w*|algoritm\w*|sensor\w*)\b",
     "documentation": r"\b(manual\w*|documentac\w*|guia\w*|tutorial\w*)\b",
     "secret": r"\b(segredo\w*|confidencial\w*|formula\w*|receita\w*|know.?how|lista de clientes)\b",
@@ -845,12 +845,34 @@ INTERVIEW_SIGNAL_LABELS = {
 }
 CREATIVE_LABELS = {"text": "texto, livro ou documento", "music": "música ou áudio", "image": "imagem, fotografia ou vídeo", "other": "outra obra"}
 
+# Requisitos comuns a todas as modalidades (IAPI, «Requisitos por modalidade e minuta», p. 1).
+IAPI_COMMON_REQUIREMENTS = [
+    "Formulário do pedido preenchido e assinado.",
+    "Identificação pessoal (pessoa singular) ou prova de atividade (pessoa coletiva).",
+    "Carta do requerente a pedir o registo e/ou a nomear o seu representante no ato.",
+    "Comprovativo de pagamento da taxa, feito por RUPE (é preciso pedir nota de liquidação no IAPI).",
+    "Requerentes não domiciliados em Angola: mandatário local e procuração, obrigatórios. Domiciliados: mandatário opcional; se o nomearem, juntam procuração.",
+]
+# Tramitação de qualquer modalidade (IAPI, «Requisitos por modalidade e minuta», p. 3).
+IAPI_STEPS = [
+    "Entrada do pedido na secretaria do IAPI.",
+    "Exame formal.",
+    "1.ª publicação do pedido no Boletim da Propriedade Industrial (BPI).",
+    "Prazo de 60 dias para reclamações de terceiros. Havendo reclamação, a tramitação suspende-se até à decisão do litígio.",
+    "Sem reclamação, 15 meses após a entrada do pedido: exame substancial para concessão ou recusa.",
+    "Publicação da decisão no BPI.",
+]
+BRAND_FEES = ["Registo: 11.176.00", "Por cada produto a mais: 792.00", "Renovação: 5.632.00"]
+
+
 def interview_signals(text: str) -> dict[str, bool]:
     folded = _fold(text or "")
     return {name: bool(re.search(pattern, folded)) for name, pattern in INTERVIEW_PATTERNS.items()}
 
+
 def _opts(*items: tuple[str, str]) -> list[dict[str, str]]:
     return [{"value": v, "label": l} for v, l in items]
+
 
 INTERVIEW_QUESTIONS: list[dict[str, Any]] = [
     {"key": "stage", "text": "Em que fase está o projeto?",
@@ -865,9 +887,24 @@ INTERVIEW_QUESTIONS: list[dict[str, Any]] = [
     {"key": "tech_problem", "text": "A solução resolve um problema técnico de forma nova, que não existia antes?",
      "options": _opts(("yes", "Sim"), ("partial", "Em parte, melhora algo que já existia"), ("no", "Não, é sobretudo um serviço ou modelo de negócio")),
      "applies": lambda s, a: s["technical"] or s["software"]},
+    {"key": "technical_effect", "text": "A solução controla ou melhora o funcionamento técnico de um equipamento ou sistema?",
+     "options": _opts(("yes", "Sim, há um efeito técnico concreto"), ("no", "Não, é sobretudo uma regra de negócio, um ecrã ou um serviço"), ("unsure", "Não sei")),
+     "applies": lambda s, a: s["software"] and a.get("tech_problem") in ("yes", "partial")},
     {"key": "public_disclosure", "text": "Já divulgou a criação ao público (site, feira, redes sociais ou venda)?",
      "options": _opts(("no", "Não"), ("recent", "Sim, há menos de 12 meses"), ("old", "Sim, há mais de 12 meses")),
      "applies": lambda s, a: (s["technical"] or s["design"] or s["software"]) and a.get("stage") in ("prototype", "market")},
+    {"key": "priority_abroad", "text": "Já apresentou um pedido de proteção semelhante noutro país?",
+     "options": _opts(("no", "Não"), ("recent", "Sim, há menos de 12 meses"), ("old", "Sim, há mais de 12 meses")),
+     "applies": lambda s, a: ((s["technical"] or s["software"]) and a.get("tech_problem") in ("yes", "partial")) or s["design"]},
+    {"key": "design_scope", "text": "O que pretende proteger no aspeto?",
+     "options": _opts(("shape", "A forma ou o volume de um objeto físico"), ("screen", "Um ecrã, ícones ou a disposição de uma interface"), ("pattern", "Um padrão de superfície, cor ou decoração")),
+     "applies": lambda s, a: s["design"]},
+    {"key": "design_products", "text": "Quantos produtos ou ecrãs diferentes terá o desenho?",
+     "options": _opts(("one", "Um"), ("few", "Entre 2 e 5"), ("many", "Mais de 5")),
+     "applies": lambda s, a: s["design"]},
+    {"key": "design_novelty", "text": "O aspeto (forma, cores ou disposição do ecrã) é novo ou parecido com o que já existe?",
+     "options": _opts(("new", "É novo, criado por mim"), ("similar", "É parecido com outros"), ("unknown", "Não sei")),
+     "applies": lambda s, a: s["design"]},
     {"key": "brand_definitive", "text": "Já escolheu o nome definitivo?",
      "options": _opts(("yes", "Sim"), ("study", "Ainda em estudo"), ("no", "Não")),
      "applies": lambda s, a: s["brand"]},
@@ -877,17 +914,18 @@ INTERVIEW_QUESTIONS: list[dict[str, Any]] = [
     {"key": "logo_origin", "text": "Como foi criado o logótipo?",
      "options": _opts(("original", "Criado de raiz para este projeto"), ("adapted", "Adaptado de imagem ou modelo de terceiros"), ("unknown", "Não sei")),
      "applies": lambda s, a: s["logo"]},
-    {"key": "design_novelty", "text": "O aspeto (forma, cores ou disposição do ecrã) é novo ou parecido com o que já existe?",
-     "options": _opts(("new", "É novo, criado por mim"), ("similar", "É parecido com outros"), ("unknown", "Não sei")),
-     "applies": lambda s, a: s["design"]},
     {"key": "secret_keeping", "text": "Mantém a informação confidencial, com acesso restrito?",
      "options": _opts(("agreements", "Sim, com acordos de confidencialidade"), ("restricted", "Sim, mas sem acordos escritos"), ("no", "Não")),
+     "applies": lambda s, a: s["secret"] or a.get("code_status") == "private"},
+    {"key": "secret_value", "text": "A informação tem valor por ser desconhecida pelos concorrentes?",
+     "options": _opts(("yes", "Sim"), ("no", "Não"), ("unsure", "Não sei")),
      "applies": lambda s, a: s["secret"] or a.get("code_status") == "private"},
     {"key": "creative_type", "text": "Que tipo de obra criativa é?",
      "options": _opts(("text", "Texto, livro ou documento"), ("music", "Música ou áudio"), ("image", "Imagem, fotografia ou vídeo"), ("other", "Outra")),
      "applies": lambda s, a: s["creative"]},
 ]
 INTERVIEW_CLARIFY_TEXT = "Não consegui identificar o tipo de criação. Pode descrever com mais detalhe o que criou? Por exemplo: um programa, um nome, um logótipo, um produto técnico, um livro ou uma música."
+
 
 def interview_next(state: dict[str, Any]) -> dict[str, Any] | None:
     """Pergunta seguinte, escolhida em função da descrição e das respostas dadas."""
@@ -904,30 +942,50 @@ def interview_next(state: dict[str, Any]) -> dict[str, Any] | None:
             return {"key": question["key"], "text": question["text"], "options": question["options"], "type": "choice"}
     return None
 
-def _asset(asset_id: str, label: str, modality: str, status: str, reasons: list[str], requirements: list[str], forms: list[str], notes: list[str]) -> dict[str, Any]:
+
+def interview_answer_label(key: str, value: str) -> str:
+    """Texto legível de uma resposta (factos indicados pelo utilizador)."""
+    if key == "clarify":
+        return value
+    for question in INTERVIEW_QUESTIONS:
+        if question["key"] == key:
+            for opt in question["options"]:
+                if opt["value"] == value:
+                    return opt["label"]
+    return value
+
+
+def _asset(asset_id: str, label: str, modality: str, status: str, reasons: list[str], requirements: list[str],
+           forms: list[str], notes: list[str], fees: list[str] | None = None) -> dict[str, Any]:
     return {"id": asset_id, "label": label, "modality": modality, "status": status, "reasons": reasons,
-            "requirements": requirements, "forms": forms, "notes": notes}
+            "requirements": requirements, "forms": forms, "notes": notes, "fees": fees or []}
+
 
 def interview_assets(description: str, answers: dict[str, str]) -> list[dict[str, Any]]:
     s = interview_signals(description)
     a = answers
     assets: list[dict[str, Any]] = []
+
     if s["software"]:
         authored = a.get("authorship") in ("self", "team")
+        reasons = ["Em regra, o programa é protegido por direito de autor desde a sua criação, sem registo obrigatório.",
+                   "O direito de autor protege a forma de expressão do código, não as ideias nem as regras de negócio que ele implementa."]
+        if not authored:
+            reasons.append("A titularidade depende de quem criou o programa (empregados ou encomenda a terceiros).")
         assets.append(_asset(
             "software_code", "Código-fonte do programa", "Direito de autor (obra de software)",
-            "provável" if authored else "a verificar",
-            ["Em regra, o programa é protegido por direito de autor desde a sua criação, sem registo obrigatório."]
-            + ([] if authored else ["A titularidade depende de quem criou o programa (empregados ou encomenda a terceiros)."]),
+            "provável" if authored else "a verificar", reasons,
             ["Prova de autoria e de data de criação (histórico de versões ou repositório).",
              "Identificação dos autores e acordos de titularidade, se houver mais de uma pessoa ou encomenda a terceiros."],
             ["Requerimento para o Registo de Obras Intelectuais (SENADIAC), se optar pelo registo; confirmar se aplica a programas de computador."],
             ["Confirmar com o SENADIAC se existe registo próprio para programas de computador e qual o procedimento."]))
+
     if s["documentation"]:
         assets.append(_asset(
             "documentation", "Documentação técnica e manuais", "Direito de autor",
             "provável", ["Textos e manuais originais são obras protegidas por direito de autor, sem registo obrigatório."],
             ["Prova de autoria e de data de criação."], [], []))
+
     if s["creative"] and not s["software"]:
         kind = CREATIVE_LABELS.get(a.get("creative_type", ""), "obra criativa")
         assets.append(_asset(
@@ -935,6 +993,7 @@ def interview_assets(description: str, answers: dict[str, str]) -> list[dict[str
             ["Obras originais são protegidas por direito de autor desde a criação, sem registo obrigatório."],
             ["Prova de autoria e de data de criação.", "Versões ou ficheiros originais datados."],
             ["Requerimento para o Registo de Obras Intelectuais (SENADIAC), se optar pelo registo."], []))
+
     if s["brand"]:
         definitive, search = a.get("brand_definitive"), a.get("name_search")
         if definitive == "yes" and search == "yes":
@@ -949,10 +1008,12 @@ def interview_assets(description: str, answers: dict[str, str]) -> list[dict[str
             "brand_name", "Nome comercial (marca)", "Marca (registo no IAPI)", status, reasons,
             ["Nome definitivo e pesquisa de anterioridade.",
              "Classe(s) da Classificação de Nice para os produtos ou serviços (cada pedido corresponde a uma classe).",
-             "Formulário do pedido assinado, três reproduções do sinal de 7 × 7 cm, identificação ou prova de atividade, carta do requerente e comprovativo de pagamento.",
-             "Taxa de registo indicada na listagem do IAPI: 11.176.00 (moeda por confirmar)."],
-            ["Formulário de Pedido de Registo (IAPI)", "Formulário de Pedidos de Buscas / Pedido de Exame de Anterioridade (IAPI), se ainda não tiver pesquisa"],
-            ["O registo confere direitos apenas em Angola e tem de ser renovado."]))
+             "Três reproduções tipográficas do sinal, de 7 × 7 cm."],
+            ["Formulário de Pedido de Registo (IAPI)",
+             "Formulário de Pedidos de Buscas / Pedido de Exame de Anterioridade (IAPI), se ainda não tiver pesquisa"],
+            ["O registo confere direitos apenas em Angola e tem de ser renovado."],
+            BRAND_FEES))
+
     if s["logo"]:
         origin = a.get("logo_origin")
         if origin == "original":
@@ -963,11 +1024,14 @@ def interview_assets(description: str, answers: dict[str, str]) -> list[dict[str
             reasons = ["Falta confirmar a origem do logótipo."]
         assets.append(_asset(
             "logo", "Logótipo e identidade visual", "Marca figurativa ou mista (registo no IAPI)", "a verificar", reasons,
-            ["Reprodução do logótipo em três vias de 7 × 7 cm, a cores se for o caso.", "Classe(s) da Classificação de Nice."],
+            ["Três reproduções do logótipo, de 7 × 7 cm, a cores se for o caso.", "Classe(s) da Classificação de Nice."],
             ["Formulário de Pedido de Registo (IAPI)"],
-            ["A arte gráfica original pode também ter proteção por direito de autor."]))
+            ["A arte gráfica original pode também ter proteção por direito de autor."],
+            BRAND_FEES))
+
     if s["design"]:
         novelty, disclosure = a.get("design_novelty"), a.get("public_disclosure")
+        scope, products, priority = a.get("design_scope"), a.get("design_products"), a.get("priority_abroad")
         if novelty == "new":
             status, reasons = "possível", ["O aspeto é novo. Confirmar que não foi divulgado há mais de 12 meses."]
         elif novelty == "similar":
@@ -977,43 +1041,83 @@ def interview_assets(description: str, answers: dict[str, str]) -> list[dict[str
         if disclosure == "old":
             status = "pouco provável"
             reasons = reasons + ["A divulgação há mais de 12 meses pode ter afetado a novidade."]
+        if scope == "screen":
+            reasons = reasons + ["Um ecrã ou interface pode ser protegido como desenho, mas a aplicação deste regime a interfaces de software deve ser confirmada com o IAPI."]
+        if priority == "recent":
+            reasons = reasons + ["Pedido noutro país recente: pode permitir reivindicar prioridade. Confirmar o prazo com o IAPI."]
+        if products == "many":
+            reasons = reasons + ["Mais de 5 produtos: paga-se a taxa adicional por cada produto acima de 5."]
         assets.append(_asset(
             "design", "Aspeto, interface ou desenho", "Desenho ou modelo industrial", status, reasons,
-            ["Desenhos ou fotografias do objeto em perspetivas (inferior, superior, frontal, traseira e laterais).",
-             "Relatório descritivo, resumo e, se necessário, desenhos.",
+            ["Desenhos ou fotografias do objeto em perspetiva inferior, superior, frontal, traseira e laterais, com perfeita visualização (2 cópias).",
+             "Relatório descritivo, quando necessário para entender as figuras (2 cópias).",
+             "Reivindicações: opcionais. A proteção recai sobre o objeto tal como ilustrado nas figuras ou desenhos.",
              "Documento de prioridade, se já depositou noutro país."],
             ["Formulário de Pedidos de Criações e Inovações Industriais (IAPI)"],
-            ["A aplicação deste regime a interfaces de software deve ser confirmada com o IAPI."]))
-    tech_answer = a.get("tech_problem")
-    if (s["technical"] or s["software"]) and tech_answer in ("yes", "partial"):
-        disclosure = a.get("public_disclosure")
-        if tech_answer == "partial" or disclosure == "old":
-            status = "pouco provável"
-            reasons = ["A solução melhora algo já existente, o que dificulta a patente." if tech_answer == "partial" else "A divulgação há mais de 12 meses pode ter afetado a novidade."]
+            ["Ao contrário do direito de autor, o desenho ou modelo industrial é protegido através de registo no IAPI. Sem registo, não há proteção como desenho."],
+            ["Registo até 5 produtos: 5.192.00", "Por cada produto adicional: 792.00", "Exame substancial: 10.032.00", "Antecipação da publicação: 1.584.00"]))
+
+    if (s["technical"] or s["software"]) and a.get("tech_problem") in ("yes", "partial"):
+        tech, effect = a.get("tech_problem"), a.get("technical_effect")
+        disclosure, priority = a.get("public_disclosure"), a.get("priority_abroad")
+        if tech == "partial":
+            status, reasons = "pouco provável", ["A solução melhora algo já existente, o que dificulta a patente."]
+        elif s["software"] and effect == "no":
+            status, reasons = "pouco provável", ["Um programa ou regra de negócio sem efeito técnico concreto dificilmente é patenteável. Avalie se a solução controla ou melhora um equipamento ou sistema."]
+        elif disclosure == "old":
+            status, reasons = "pouco provável", ["A divulgação há mais de 12 meses pode ter afetado a novidade."]
         else:
             status = "a verificar"
-            reasons = ["Pode existir uma invenção técnica. A patente depende de novidade, atividade inventiva e aplicação industrial."]
+            reasons = ["Pode existir uma invenção técnica. A patente depende de novidade, atividade inventiva e aplicação industrial, e é examinada pelo IAPI."]
             if disclosure == "recent":
                 reasons.append("A divulgação recente pode afetar a novidade; avaliar com um profissional.")
+            if priority == "recent":
+                reasons.append("Pedido noutro país recente: pode permitir reivindicar prioridade. Confirmar o prazo com o IAPI.")
+            if s["software"] and effect == "unsure":
+                reasons.append("Falta confirmar se a solução tem efeito técnico concreto.")
         assets.append(_asset(
             "invention", "Invenção técnica", "Patente de invenção ou modelo de utilidade", status, reasons,
-            ["Descrição técnica do problema e da solução.", "Reivindicações, resumo e desenhos.",
-             "Exame de anterioridade recomendado antes do depósito."],
-            ["Formulário de Pedidos de Criações e Inovações Industriais (IAPI)"],
-            ["Um programa isolado pode não ser patenteável; a proteção depende de um efeito técnico concreto."]))
+            ["Reivindicações: o que o inventor considera novo (2 cópias).",
+             "Descrição clara e completa, que permita executar a invenção a uma pessoa competente na matéria (2 cópias).",
+             "Resumo, para informação técnica (3 cópias).",
+             "Desenhos, se necessários para compreender a invenção (2 cópias).",
+             "Documento de prioridade, se já depositou noutro país (isento para pedidos PCT)."],
+            ["Formulário de Pedidos de Criações e Inovações Industriais (IAPI)",
+             "Formulário de Pedidos de Buscas / Pedido de Exame de Anterioridade (IAPI), recomendado antes do depósito"],
+            ["Um programa isolado pode não ser patenteável; a proteção depende de um efeito técnico concreto.",
+             "Modelo de utilidade: alternativa para invenções mais simples, com taxas mais baixas. Confirmar requisitos com o IAPI."],
+            ["Patente, depósito até 15 reivindicações: 18.656.00", "Por cada reivindicação a mais: 792.00", "Exame substancial: 27.280.00",
+             "Modelo de utilidade, depósito até 15 reivindicações: 10.032.00", "Modelo de utilidade, exame substancial: 17.336.00"]))
+
     if s["secret"] or a.get("code_status") == "private":
-        keeping = a.get("secret_keeping")
-        if keeping in ("agreements", "restricted"):
-            status, reasons = "provável", ["A informação é mantida confidencial. Esta proteção não exige registo."]
-        elif keeping == "no":
-            status, reasons = "pouco provável", ["Sem confidencialidade, a informação deixa de ser protegida como segredo."]
+        keeping, value = a.get("secret_keeping"), a.get("secret_value")
+        reasons = []
+        if keeping == "no":
+            status = "pouco provável"
+            reasons.append("Sem confidencialidade, a informação deixa de ser protegida como segredo.")
+        elif keeping in ("agreements", "restricted"):
+            status = "provável"
+            reasons.append("A informação é mantida confidencial. Esta proteção não exige registo.")
         else:
-            status, reasons = "a verificar", ["Falta confirmar como a informação é mantida confidencial."]
+            status = "a verificar"
+            reasons.append("Falta confirmar como a informação é mantida confidencial.")
+        if value == "no":
+            status = "pouco provável"
+            reasons.append("Se a informação não dá vantagem por ser desconhecida, pode não compensar esta proteção.")
+        elif value != "yes" and status != "pouco provável":
+            status = "a verificar"
+            reasons.append("Falta confirmar se a informação tem valor por ser desconhecida.")
         assets.append(_asset(
             "trade_secret", "Informação confidencial (segredo comercial)", "Segredo comercial (sem registo)", status, reasons,
-            ["Acessos restritos à informação.", "Acordos de confidencialidade com colaboradores e parceiros, quando existirem."],
-            [], ["A proteção termina se a informação for divulgada publicamente."]))
+            ["Lista escrita da informação considerada segredo.",
+             "Acessos restritos e registo de quem acede.",
+             "Acordos de confidencialidade com colaboradores, parceiros e prestadores.",
+             "Cláusulas de confidencialidade nos contratos de trabalho."],
+            [],
+            ["Não há registo nem taxas. A proteção dura enquanto a informação for secreta.",
+             "Se for divulgada, ou descoberta legitimamente por terceiros (por exemplo, por engenharia reversa), a proteção cai."]))
     return assets
+
 
 def interview_pending(state: dict[str, Any], assets: list[dict[str, Any]]) -> list[str]:
     pending: list[str] = []
@@ -1029,6 +1133,7 @@ def interview_pending(state: dict[str, Any], assets: list[dict[str, Any]]) -> li
         if todo:
             pending.append(f"{asset['label']}: {todo}")
     return pending
+
 
 def _asset_todo(asset_id: str, answers: dict[str, str]) -> str:
     """Ação concreta que falta para avaliar o activo (vazio se nada falta)."""
@@ -1046,12 +1151,27 @@ def _asset_todo(asset_id: str, answers: dict[str, str]) -> str:
             return "confirmar os direitos sobre a imagem original antes de registar; depois, pesquisa de anterioridade."
         return "pesquisa de anterioridade do logótipo."
     if asset_id == "design":
-        return "" if answers.get("design_novelty") in ("new", "similar") else "confirmar se o aspeto é novo."
+        todo = []
+        if answers.get("design_novelty") not in ("new", "similar"):
+            todo.append("confirmar se o aspeto é novo")
+        if not answers.get("design_scope"):
+            todo.append("indicar se pretende proteger a forma, um ecrã ou um padrão")
+        return " e ".join(todo) + "." if todo else ""
     if asset_id == "invention":
-        return "avaliar a novidade e a atividade inventiva com um profissional, e fazer exame de anterioridade."
+        todo = []
+        if answers.get("tech_problem") == "partial" or answers.get("technical_effect") == "unsure":
+            todo.append("confirmar se a solução tem efeito técnico concreto")
+        todo.append("fazer exame de anterioridade e avaliar a novidade e a atividade inventiva com um profissional")
+        return "; ".join(todo) + "."
     if asset_id == "trade_secret":
-        return "" if answers.get("secret_keeping") in ("agreements", "restricted", "no") else "confirmar como a informação é mantida confidencial."
+        todo = []
+        if answers.get("secret_keeping") not in ("agreements", "restricted", "no"):
+            todo.append("confirmar como a informação é mantida confidencial")
+        if answers.get("secret_value") not in ("yes", "no"):
+            todo.append("confirmar se a informação tem valor por ser desconhecida")
+        return " e ".join(todo) + "." if todo else ""
     return ""
+
 
 def interview_report(state: dict[str, Any]) -> dict[str, Any]:
     description = state.get("description", "")
@@ -1059,7 +1179,7 @@ def interview_report(state: dict[str, Any]) -> dict[str, Any]:
     signals = interview_signals(description)
     assets = interview_assets(description, answers)
     pending = interview_pending(state, assets)
-    modalities = []
+    modalities: list[str] = []
     for asset in assets:
         if asset["modality"] not in modalities:
             modalities.append(asset["modality"])
@@ -1071,36 +1191,62 @@ def interview_report(state: dict[str, Any]) -> dict[str, Any]:
     documents: list[str] = []
     if answers.get("authorship") == "contract":
         documents.append("Contratos de cessão ou encomenda com os autores ou terceiros.")
-    if any(a["id"] in ("brand_name", "logo") for a in assets):
+    if any(a["id"] in ("brand_name", "logo", "design", "invention") for a in assets):
         documents.append("Procuração, se nomear um mandatário (obrigatória para requerentes não domiciliados em Angola).")
+    iapi_assets = [a for a in assets if a["id"] in ("brand_name", "logo", "design", "invention")]
+
+    # Factos: o que o utilizador disse e respondeu (sem interpretação).
+    facts = [f"- Descrição: {description.strip()}"]
+    for question in INTERVIEW_QUESTIONS:
+        if question["key"] in answers:
+            facts.append(f"- {question['text']} {interview_answer_label(question['key'], answers[question['key']])}")
+    if answers.get("clarify"):
+        facts.append(f"- Esclarecimento: {answers['clarify']}")
+
     labels = [INTERVIEW_SIGNAL_LABELS[k] for k, v in signals.items() if v]
     lines = ["# Relatório de identificação e proteção de activos de Propriedade Intelectual", ""]
-    lines += ["## 1. Descrição do projeto", description.strip(), ""]
-    lines += ["## 2. Activos identificados"]
+    lines += ["## 1. Factos indicados pelo utilizador", *facts, ""]
+    lines += ["## 2. Conclusões sugeridas (não são decisões)"]
     lines += [f"- {a['label']} — {a['modality']} — estado: {a['status']}" for a in assets] or ["- Nenhum activo identificado com as respostas dadas."]
     lines += [""]
     lines += ["## 3. Modalidades de proteção"]
     lines += [f"- {m}" for m in modalities] or ["- Não há modalidade a sugerir com as respostas dadas."]
     lines += [""]
-    lines += ["## 4. Fundamentação"]
+    lines += ["## 4. Regras aplicadas e fundamentação"]
     for a in assets:
         lines.append(f"- {a['label']}:")
         lines += [f"  - {r}" for r in a["reasons"]]
+        lines += [f"  - Nota: {n}" for n in a["notes"]]
     lines += [""]
     lines += ["## 5. Requisitos legais aplicáveis"]
     for a in assets:
         if a["requirements"]:
             lines.append(f"- {a['label']}:")
             lines += [f"  - {r}" for r in a["requirements"]]
+    if iapi_assets:
+        lines.append("- Requisitos comuns a todas as modalidades do IAPI:")
+        lines += [f"  - {r}" for r in IAPI_COMMON_REQUIREMENTS]
     lines += [""]
-    lines += ["## 6. Formulários necessários"]
+    lines += ["## 6. Taxas indicadas pelo IAPI (moeda não indicada no documento; confirmar)"]
+    fee_lines = []
+    for a in assets:
+        if a["fees"]:
+            fee_lines.append(f"- {a['label']}:")
+            fee_lines += [f"  - {f}" for f in a["fees"]]
+    lines += fee_lines or ["- Nenhuma taxa aplicável com as respostas dadas. A proteção por direito de autor não tem taxa de registo."]
+    lines += [""]
+    lines += ["## 7. Formulários necessários"]
     lines += [f"- {f}" for f in forms] or ["- Nenhum formulário necessário com as respostas dadas."]
     lines += [""]
-    lines += ["## 7. Formulários preenchidos", "- Ainda não disponível. Será preenchido na fase 3, com os dados deste projeto.", ""]
-    lines += ["## 8. Documentos complementares"]
+    lines += ["## 8. Formulários preenchidos", "- Ainda não disponível. Será preenchido na fase 3, com os dados deste projeto.", ""]
+    lines += ["## 9. Documentos complementares"]
     lines += [f"- {d}" for d in documents] or ["- Prova de autoria e de data de criação, para cada criação."]
     lines += [""]
-    lines += ["## 9. Informações pendentes"]
+    if iapi_assets:
+        lines += ["## 10. Tramitação prevista no IAPI"]
+        lines += [f"{i + 1}. {step}" for i, step in enumerate(IAPI_STEPS)]
+        lines += ["O pagamento é feito por RUPE; para o obter é preciso pedir nota de liquidação no IAPI.", ""]
+    lines += ["## 11. Informações pendentes"]
     lines += [f"- {p}" for p in pending] or ["- Nenhuma informação pendente."]
     lines += ["", "Aviso: esta análise é orientativa. Não garante a registabilidade nem a proteção de nenhum activo. A decisão cabe ao IAPI ou ao SENADIAC. Confirme os requisitos e as taxas com a entidade competente e, se possível, com um agente oficial da propriedade industrial ou um advogado."]
     return {
@@ -1111,6 +1257,7 @@ def interview_report(state: dict[str, Any]) -> dict[str, Any]:
         "pending": pending,
         "signals": labels,
     }
+
 
 class InterviewStartIn(BaseModel):
     description: str = Field(min_length=10, max_length=3000)

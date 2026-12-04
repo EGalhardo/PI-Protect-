@@ -71,7 +71,15 @@
 
 ## Taxas — Modelo e desenho industrial
 
-- Não constam desta listagem. Confirmar junto do IAPI.
+Fonte: documento «Requisitos por modalidade e minuta» do IAPI (página 5), listagem de 09-01-2025. Esta tabela não consta da listagem do GUE, por isso foi acrescentada a partir do documento do próprio IAPI.
+
+- Registo até 5 produtos: 5.192.00
+- Por cada produto adicional: 792.00
+- Exame substancial: 10.032.00
+- Antecipação da publicação: 1.584.00
+- Prorrogação da renovação: 2.640.00
+- Averbamentos: 10.032.00
+- Anuidades: da 1.ª à 5.ª: 2.904.00 cada; da 6.ª à 10.ª: 3.520.00 cada; da 11.ª à 15.ª: 4.136.00 cada.
 
 ## Taxas — Outras
 
