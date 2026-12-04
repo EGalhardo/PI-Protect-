@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -405,6 +405,202 @@ def supabase_status() -> dict[str, Any]:
         "integrationReady": False,
         "message": "A configuração está no ambiente, mas os fluxos Supabase ainda não foram ligados." if SUPABASE_CONFIGURED else "Supabase ainda não configurado no ambiente do servidor.",
     }
+
+
+# ---------------------------------------------------------------------------
+# Supabase Auth (contas). O token de acesso e o de atualização ficam em cookies
+# HttpOnly; o navegador nunca os lê. Chamadas REST do utilizador usam o token dele,
+# para que as políticas RLS da base de dados se apliquem.
+# ---------------------------------------------------------------------------
+AUTH_ACCESS_COOKIE = "pi_at"
+AUTH_REFRESH_COOKIE = "pi_rt"
+AUTH_PASSWORD_MIN = 8
+AUTH_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PI_PUBLIC_URL = os.getenv("PI_PUBLIC_URL", "").strip().rstrip("/")
+
+
+class SignupIn(BaseModel):
+    name: str = Field(default="", max_length=120)
+    email: str = Field(max_length=254)
+    whatsapp: str = Field(default="", max_length=30)
+    password: str = Field(min_length=AUTH_PASSWORD_MIN, max_length=72)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=72)
+
+
+class RecoverIn(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class NewPasswordIn(BaseModel):
+    access_token: str = Field(min_length=20, max_length=4096)
+    password: str = Field(min_length=AUTH_PASSWORD_MIN, max_length=72)
+
+
+def _auth_configured() -> bool:
+    return bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY)
+
+
+def _sb_request(method: str, path: str, *, token: str | None = None, json_body: Any = None, params: dict[str, str] | None = None) -> httpx.Response:
+    if not _auth_configured():
+        raise HTTPException(status_code=503, detail="A autenticação ainda não está configurada no servidor.")
+    headers = {"apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": f"Bearer {token or SUPABASE_PUBLISHABLE_KEY}"}
+    try:
+        return httpx.request(method, f"{SUPABASE_URL}{path}", headers=headers, json=json_body, params=params, timeout=15)
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Não foi possível contactar o serviço de autenticação. Tente novamente.")
+
+
+def _auth_error(response: httpx.Response, fallback: str) -> str:
+    try:
+        data = response.json()
+    except ValueError:
+        data = {}
+    raw = str(data.get("msg") or data.get("error_description") or data.get("message") or data.get("error") or "").lower()
+    code = str(data.get("error_code") or "").lower()
+    if code == "email_address_invalid":
+        return "Este endereço de email não é aceite. Use um email válido."
+    if code == "user_already_exists":
+        return "Já existe uma conta com este email."
+    if code == "weak_password":
+        return "Escolha uma senha mais difícil de adivinhar."
+    if response.status_code == 429 or "rate" in code or "rate limit" in raw or "too many" in raw:
+        return "Demasiados pedidos. Aguarde alguns minutos e tente novamente."
+    if "invalid login credentials" in raw:
+        return "Email ou senha incorretos."
+    if "email not confirmed" in raw:
+        return "Confirme o seu email antes de iniciar sessão. Verifique a caixa de entrada."
+    if "already registered" in raw or "already been registered" in raw or "already exists" in raw:
+        return "Já existe uma conta com este email."
+    if "password" in raw and ("least" in raw or "short" in raw or "characters" in raw):
+        return f"A senha deve ter pelo menos {AUTH_PASSWORD_MIN} caracteres."
+    if "weak" in raw or "pwned" in raw or "compromised" in raw:
+        return "Escolha uma senha mais difícil de adivinhar."
+    return fallback
+
+
+def _set_session_cookies(response: Response, session: dict[str, Any]) -> None:
+    access = session.get("access_token")
+    refresh = session.get("refresh_token")
+    if not access or not refresh:
+        return
+    response.set_cookie(AUTH_ACCESS_COOKIE, access, max_age=int(session.get("expires_in") or 3600), httponly=True, secure=SUPABASE_COOKIE_SECURE, samesite="lax", path="/")
+    response.set_cookie(AUTH_REFRESH_COOKIE, refresh, max_age=60 * 60 * 24 * 30, httponly=True, secure=SUPABASE_COOKIE_SECURE, samesite="lax", path="/api/auth")
+
+
+def _clear_session_cookies(response: Response) -> None:
+    response.delete_cookie(AUTH_ACCESS_COOKIE, path="/", secure=SUPABASE_COOKIE_SECURE, httponly=True, samesite="lax")
+    response.delete_cookie(AUTH_REFRESH_COOKIE, path="/api/auth", secure=SUPABASE_COOKIE_SECURE, httponly=True, samesite="lax")
+
+
+def _public_user(user: dict[str, Any]) -> dict[str, Any]:
+    return {"id": user.get("id", ""), "email": user.get("email", "")}
+
+
+def _load_profile(token: str, user_id: str) -> dict[str, Any]:
+    r = _sb_request("GET", "/rest/v1/profiles", token=token, params={"select": "full_name,email,whatsapp,avatar_path", "id": f"eq.{user_id}"})
+    if r.status_code == 200 and isinstance(r.json(), list) and r.json():
+        row = r.json()[0]
+        return {"fullName": row.get("full_name", ""), "email": row.get("email", ""), "whatsapp": row.get("whatsapp", ""), "avatarPath": row.get("avatar_path")}
+    return {"fullName": "", "email": "", "whatsapp": "", "avatarPath": None}
+
+
+def _resolve_session(request: Request, response: Response) -> tuple[str, dict[str, Any]] | None:
+    """Valida o token do cookie; se expirou, renova com o refresh token."""
+    if not _auth_configured():
+        return None
+    access = request.cookies.get(AUTH_ACCESS_COOKIE)
+    if access:
+        r = _sb_request("GET", "/auth/v1/user", token=access)
+        if r.status_code == 200:
+            return access, r.json()
+    refresh = request.cookies.get(AUTH_REFRESH_COOKIE)
+    if refresh:
+        r = _sb_request("POST", "/auth/v1/token", params={"grant_type": "refresh_token"}, json_body={"refresh_token": refresh})
+        if r.status_code == 200:
+            session = r.json()
+            _set_session_cookies(response, session)
+            return session["access_token"], session.get("user") or {}
+    _clear_session_cookies(response)
+    return None
+
+
+@app.post("/api/auth/signup")
+def auth_signup(body: SignupIn, response: Response) -> dict[str, Any]:
+    email = body.email.strip().lower()
+    if not AUTH_EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Indique um email válido.")
+    if not body.name.strip():
+        raise HTTPException(status_code=400, detail="Indique o seu nome completo.")
+    params = {"redirect_to": PI_PUBLIC_URL} if PI_PUBLIC_URL else None
+    r = _sb_request("POST", "/auth/v1/signup", params=params, json_body={
+        "email": email,
+        "password": body.password,
+        "data": {"full_name": body.name.strip()[:120], "whatsapp": body.whatsapp.strip()[:30]},
+    })
+    if r.status_code not in (200, 201):
+        raise HTTPException(status_code=400, detail=_auth_error(r, "Não foi possível criar a conta. Verifique os dados."))
+    data = r.json()
+    if data.get("access_token") and data.get("refresh_token"):
+        _set_session_cookies(response, data)
+        return {"status": "authenticated", "user": _public_user(data.get("user") or {})}
+    return {"status": "confirm_email", "message": "Enviámos uma ligação de confirmação para o seu email. Confirme a conta e depois inicie sessão."}
+
+
+@app.post("/api/auth/login")
+def auth_login(body: LoginIn, response: Response) -> dict[str, Any]:
+    r = _sb_request("POST", "/auth/v1/token", params={"grant_type": "password"}, json_body={"email": body.email.strip().lower(), "password": body.password})
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail=_auth_error(r, "Não foi possível iniciar sessão."))
+    session = r.json()
+    _set_session_cookies(response, session)
+    return {"ok": True, "user": _public_user(session.get("user") or {})}
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request, response: Response) -> dict[str, Any]:
+    resolved = _resolve_session(request, response)
+    if not resolved:
+        return {"authenticated": False}
+    token, user = resolved
+    profile = _load_profile(token, user.get("id", ""))
+    return {"authenticated": True, "user": _public_user(user), "profile": profile}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request, response: Response) -> dict[str, Any]:
+    access = request.cookies.get(AUTH_ACCESS_COOKIE)
+    if access and _auth_configured():
+        try:
+            _sb_request("POST", "/auth/v1/logout", token=access)
+        except HTTPException:
+            pass
+    _clear_session_cookies(response)
+    return {"ok": True}
+
+
+@app.post("/api/auth/recover")
+def auth_recover(body: RecoverIn) -> dict[str, Any]:
+    email = body.email.strip().lower()
+    if not AUTH_EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Indique um email válido.")
+    params = {"redirect_to": PI_PUBLIC_URL} if PI_PUBLIC_URL else None
+    r = _sb_request("POST", "/auth/v1/recover", params=params, json_body={"email": email})
+    if r.status_code == 429:
+        raise HTTPException(status_code=429, detail="Demasiados pedidos. Aguarde alguns minutos e tente novamente.")
+    # Mesma resposta exista ou não a conta, para não revelar quem está registado.
+    return {"ok": True, "message": "Se existir uma conta com este email, enviámos a ligação para redefinir a senha."}
+
+
+@app.post("/api/auth/password")
+def auth_new_password(body: NewPasswordIn) -> dict[str, Any]:
+    r = _sb_request("PUT", "/auth/v1/user", token=body.access_token, json_body={"password": body.password})
+    if r.status_code != 200:
+        raise HTTPException(status_code=400, detail=_auth_error(r, "Não foi possível alterar a senha. Solicite uma nova ligação."))
+    return {"ok": True}
 
 
 @app.get("/api/health")

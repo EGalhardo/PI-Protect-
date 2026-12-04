@@ -623,10 +623,10 @@ html[data-theme="dark"] .filled-examples-cta{background:linear-gradient(135deg,#
           <label class="auth-field">Email<input id="authLoginEmail" type="email" autocomplete="email" placeholder="nome@exemplo.com"></label>
           <label class="auth-field">Senha<input id="authLoginPassword" type="password" autocomplete="current-password" placeholder="A sua senha"></label>
         </div>
-        <button class="auth-primary" type="button" id="authEnterButton">Entrar</button>
+        <button class="auth-primary" type="submit" id="authEnterButton">Entrar</button>
       </form>
       <div class="auth-links"><button class="auth-link" type="button" data-auth-show="authReset">Esqueceu-se da senha?</button><button class="auth-link" type="button" data-auth-show="authRegister">Criar conta</button></div>
-      <p class="auth-note">Demonstração: o formulário não verifica credenciais. «Entrar» abre a página Início sem autenticar.</p>
+      <p class="auth-note">Use o email e a senha da sua conta Protect IP.</p>
     </div>
   </section>
 
@@ -639,15 +639,15 @@ html[data-theme="dark"] .filled-examples-cta{background:linear-gradient(135deg,#
       <p class="auth-intro">Preencha os seus dados para preparar o seu perfil.</p>
       <form id="authRegisterForm" novalidate>
         <div class="auth-fields">
-          <label class="auth-field">Nome completo<input type="text" autocomplete="name" placeholder="O seu nome"></label>
-          <label class="auth-field">Email<input type="email" autocomplete="email" placeholder="nome@exemplo.com"></label>
-          <label class="auth-field">N.º WhatsApp<input type="tel" autocomplete="tel" placeholder="+244 9XX XXX XXX"></label>
-          <label class="auth-field">Senha<input type="password" autocomplete="new-password" placeholder="Crie uma senha"></label>
+          <label class="auth-field">Nome completo<input id="authRegisterName" type="text" autocomplete="name" placeholder="O seu nome"></label>
+          <label class="auth-field">Email<input id="authRegisterEmail" type="email" autocomplete="email" placeholder="nome@exemplo.com"></label>
+          <label class="auth-field">N.º WhatsApp<input id="authRegisterWhatsapp" type="tel" autocomplete="tel" placeholder="+244 9XX XXX XXX"></label>
+          <label class="auth-field">Senha<input id="authRegisterPassword" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></label>
         </div>
-        <button class="auth-primary" type="button" id="authRegisterButton">Criar conta</button>
+        <button class="auth-primary" type="submit" id="authRegisterButton">Criar conta</button>
       </form>
       <div class="auth-links"><span class="auth-intro" style="margin:0">Já tem uma conta?</span><button class="auth-link" type="button" data-auth-show="authLogin">Iniciar sessão</button></div>
-      <p class="auth-note">Demonstração: o registo não cria nem autentica uma conta.</p>
+      <p class="auth-note">Receberá um email para confirmar a conta antes do primeiro acesso.</p>
     </div>
   </section>
 
@@ -659,10 +659,26 @@ html[data-theme="dark"] .filled-examples-cta{background:linear-gradient(135deg,#
       <h1 id="authResetTitle">Redefinir senha</h1>
       <p class="auth-intro">Indique o email associado à conta para pedir a redefinição da senha.</p>
       <form id="authResetForm" novalidate>
-        <div class="auth-fields"><label class="auth-field">Email<input type="email" autocomplete="email" placeholder="nome@exemplo.com"></label></div>
-        <button class="auth-primary" type="button" id="authResetButton">Enviar ligação de redefinição</button>
+        <div class="auth-fields"><label class="auth-field">Email<input id="authResetEmail" type="email" autocomplete="email" placeholder="nome@exemplo.com"></label></div>
+        <button class="auth-primary" type="submit" id="authResetButton">Enviar ligação de redefinição</button>
       </form>
-      <p class="auth-note">Demonstração: não é enviada nenhuma ligação e nenhuma senha é alterada.</p>
+      <p class="auth-note">Se existir uma conta com este email, receberá uma ligação para escolher uma nova senha.</p>
+    </div>
+  </section>
+  <section class="auth-view" id="authNewPassword" aria-labelledby="authNewPasswordTitle" hidden>
+    <div class="auth-brand"><img data-brand-logo alt="PI Protect — Protege Seu Futuro!"></div>
+    <div class="auth-card">
+      <p class="auth-eyebrow">Acesso à conta</p>
+      <h1 id="authNewPasswordTitle">Nova senha</h1>
+      <p class="auth-intro">Escolha uma nova senha para a sua conta.</p>
+      <form id="authNewPasswordForm" novalidate>
+        <div class="auth-fields">
+          <label class="auth-field">Nova senha<input id="authNewPasswordInput" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></label>
+          <label class="auth-field">Confirmar senha<input id="authNewPasswordConfirm" type="password" autocomplete="new-password" placeholder="Repita a nova senha"></label>
+        </div>
+        <button class="auth-primary" type="submit" id="authNewPasswordButton">Guardar nova senha</button>
+      </form>
+      <p class="auth-note">A ligação de redefinição só pode ser usada uma vez.</p>
     </div>
   </section>
 </section>
@@ -735,6 +751,7 @@ html[data-theme="dark"] .filled-examples-cta{background:linear-gradient(135deg,#
               <label class="profile-field">Confirmar nova senha<input id="profileConfirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Repita a nova senha"></label>
               <div class="profile-reset-actions"><span class="profile-form-help">A redefinição precisa de ligação ao serviço de conta.</span><button class="btn btn-primary" type="submit">Actualizar senha</button></div>
             </form>
+            <div class="profile-logout" style="margin-top:14px"><button class="btn btn-secondary" type="button" id="logoutButton">Terminar sessão</button></div>
           </section>
         </div>
         <div class="card settings-card">
@@ -1442,19 +1459,127 @@ document.getElementById('profileForm').addEventListener('submit',event=>{event.p
 const profilePhotoInput=document.getElementById('profilePhotoInput');document.getElementById('profilePhotoButton').addEventListener('click',()=>profilePhotoInput.click());profilePhotoInput.addEventListener('change',()=>{const file=profilePhotoInput.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){notify('Seleccione um ficheiro de imagem.');profilePhotoInput.value='';return}if(file.size>5*1024*1024){notify('A imagem deve ter no máximo 5 MB.');profilePhotoInput.value='';return}if(profilePhotoUrl)URL.revokeObjectURL(profilePhotoUrl);profilePhotoUrl=URL.createObjectURL(file);const preview=document.getElementById('profilePhotoPreview');preview.src=profilePhotoUrl;preview.hidden=false;document.getElementById('profileInitials').hidden=true;for(const id of ['profileSideAvatar','profileTopAvatar']){const avatar=document.getElementById(id);avatar.textContent='';avatar.style.backgroundImage=`url("${profilePhotoUrl}")`;avatar.style.backgroundSize='cover';avatar.style.backgroundPosition='center'}notify('Pré-visualização da foto actualizada nesta sessão.')});
 const resetPasswordButton=document.getElementById('resetPasswordButton'),passwordResetForm=document.getElementById('profilePasswordReset'),passwordConfirm=document.getElementById('profileConfirmPassword');resetPasswordButton.addEventListener('click',()=>{passwordResetForm.hidden=!passwordResetForm.hidden;resetPasswordButton.setAttribute('aria-expanded',String(!passwordResetForm.hidden));if(!passwordResetForm.hidden)document.getElementById('profileNewPassword').focus()});passwordConfirm.addEventListener('input',()=>passwordConfirm.setCustomValidity(''));passwordResetForm.addEventListener('submit',event=>{event.preventDefault();const next=document.getElementById('profileNewPassword').value;if(next!==passwordConfirm.value){passwordConfirm.setCustomValidity('As senhas não coincidem.');passwordConfirm.reportValidity();return}passwordConfirm.setCustomValidity('');notify('A redefinição precisa de ligação ao serviço de conta; nenhuma senha foi enviada.');passwordResetForm.reset();passwordResetForm.hidden=true;resetPasswordButton.setAttribute('aria-expanded','false')});
 
-// Demo-only onboarding: the eight-second splash leads to Login; only the explicit
-// Entrar button reveals the existing Home screen. No view performs authentication.
+// Autenticação: a sessão fica em cookies HttpOnly e é validada pelo servidor (/api/auth/*).
 (()=>{
   const root=document.getElementById('authFlow');
   const views=[...root.querySelectorAll('.auth-view')];
-  const show=(id)=>{views.forEach(view=>{const active=view.id===id;view.hidden=!active;view.classList.toggle('is-active',active)});if(id==='authLogin')document.getElementById('authLoginEmail')?.focus({preventScroll:true});else if(id==='authRegister')root.querySelector('#authRegister input')?.focus({preventScroll:true});else if(id==='authReset')root.querySelector('#authReset input')?.focus({preventScroll:true})};
-  const splashTimer=setTimeout(()=>show('authLogin'),8000);
+  const EMAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  let noticeTimer;
+  const authNotify=message=>{const notice=document.getElementById('authNotice');notice.textContent=message;notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.hidden=true,4200)};
+  const focusTargets={authLogin:'authLoginEmail',authRegister:'authRegisterName',authReset:'authResetEmail',authNewPassword:'authNewPasswordInput'};
+  const show=(id)=>{views.forEach(view=>{const active=view.id===id;view.hidden=!active;view.classList.toggle('is-active',active)});const target=document.getElementById(focusTargets[id]);if(target)target.focus({preventScroll:true})};
+  const api=async(path,method='GET',body)=>{
+    const response=await fetch(path,{method,credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+    let data={};try{data=await response.json()}catch(error){}
+    return {ok:response.ok,status:response.status,data};
+  };
+  const messageOf=(res,fallback)=>{const detail=res.data&&res.data.detail;if(typeof detail==='string')return detail;if(Array.isArray(detail))return 'Verifique os dados indicados.';return fallback};
+  const setBusy=(button,busy,label)=>{if(!button)return;button.dataset.idle=button.dataset.idle||button.textContent;button.disabled=busy;button.textContent=busy?label:button.dataset.idle};
+  const applyIdentity=(me)=>{
+    const profile=(me&&me.profile)||{};
+    const email=(me&&me.user&&me.user.email)||profile.email||'';
+    const name=(profile.fullName||'').trim()||email.split('@')[0]||'Utilizador';
+    const first=name.split(/\s+/)[0];
+    document.getElementById('profileSideName').textContent=name;
+    document.getElementById('profileSummaryName').textContent=name;
+    document.getElementById('profileSummaryEmail').textContent=email;
+    document.getElementById('profileName').value=name;
+    document.getElementById('profileEmail').value=email;
+    document.getElementById('profileWhatsapp').value=profile.whatsapp||'';
+    document.getElementById('profileGreeting').textContent='Oi, '+first;
+    if(typeof updateProfileInitials==='function')updateProfileInitials(name);
+  };
+  const enterApp=(me)=>{root.hidden=true;document.body.classList.remove('auth-gate');applyIdentity(me);go('home');window.scrollTo({top:0,behavior:'instant'})};
+
+  // Um link de redefinição de senha chega com o token no fragmento (#type=recovery&access_token=…).
+  let recoveryToken=null;
+  const fragment=new URLSearchParams(location.hash.replace(/^#/,''));
+  if(fragment.get('type')==='recovery'&&fragment.get('access_token')){recoveryToken=fragment.get('access_token');history.replaceState(null,'',location.pathname+location.search)}
+
+  const sessionCheck=api('/api/auth/me').then(res=>(res.ok&&res.data.authenticated)?res.data:null).catch(()=>null);
+  const splashTimer=setTimeout(async()=>{
+    const me=await sessionCheck;
+    if(recoveryToken)return show('authNewPassword');
+    if(me)return enterApp(me);
+    show('authLogin');
+  },8000);
   root.addEventListener('click',event=>{const target=event.target.closest('[data-auth-show]');if(!target)return;clearTimeout(splashTimer);show(target.dataset.authShow)});
-  document.getElementById('authEnterButton').addEventListener('click',()=>{clearTimeout(splashTimer);root.hidden=true;document.body.classList.remove('auth-gate');go('home');window.scrollTo({top:0,behavior:'instant'})});
-  let noticeTimer;const authNotify=message=>{const notice=document.getElementById('authNotice');notice.textContent=message;notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.hidden=true,3600)};
-  document.getElementById('authRegisterButton').addEventListener('click',()=>authNotify('O registo não está ligado: não foi criada nem autenticada nenhuma conta.'));
-  document.getElementById('authResetButton').addEventListener('click',()=>authNotify('A redefinição não está ligada: nenhuma ligação foi enviada e nenhuma senha foi alterada.'));
-  document.querySelectorAll('#authLoginForm,#authRegisterForm,#authResetForm').forEach(form=>form.addEventListener('submit',event=>event.preventDefault()));
+
+  document.getElementById('authLoginForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const email=document.getElementById('authLoginEmail').value.trim();
+    const password=document.getElementById('authLoginPassword').value;
+    if(!email||!password)return authNotify('Indique o email e a senha.');
+    const button=document.getElementById('authEnterButton');
+    setBusy(button,true,'A entrar…');
+    try{
+      const res=await api('/api/auth/login','POST',{email,password});
+      if(!res.ok)return authNotify(messageOf(res,'Não foi possível iniciar sessão.'));
+      document.getElementById('authLoginPassword').value='';
+      const me=await api('/api/auth/me');
+      enterApp(me.ok&&me.data.authenticated?me.data:{user:res.data.user,profile:{}});
+    }finally{setBusy(button,false)}
+  });
+
+  document.getElementById('authRegisterForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const name=document.getElementById('authRegisterName').value.trim();
+    const email=document.getElementById('authRegisterEmail').value.trim();
+    const whatsapp=document.getElementById('authRegisterWhatsapp').value.trim();
+    const password=document.getElementById('authRegisterPassword').value;
+    if(name.length<2)return authNotify('Indique o seu nome completo.');
+    if(!EMAIL_RE.test(email))return authNotify('Indique um email válido.');
+    if(password.length<8)return authNotify('A senha deve ter pelo menos 8 caracteres.');
+    const button=document.getElementById('authRegisterButton');
+    setBusy(button,true,'A criar conta…');
+    try{
+      const res=await api('/api/auth/signup','POST',{name,email,whatsapp,password});
+      if(!res.ok)return authNotify(messageOf(res,'Não foi possível criar a conta.'));
+      document.getElementById('authRegisterForm').reset();
+      if(res.data.status==='authenticated'){const me=await api('/api/auth/me');return enterApp(me.data)}
+      document.getElementById('authLoginEmail').value=email;
+      authNotify(res.data.message);
+      show('authLogin');
+    }finally{setBusy(button,false)}
+  });
+
+  document.getElementById('authResetForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const email=document.getElementById('authResetEmail').value.trim();
+    if(!EMAIL_RE.test(email))return authNotify('Indique um email válido.');
+    const button=document.getElementById('authResetButton');
+    setBusy(button,true,'A enviar…');
+    try{
+      const res=await api('/api/auth/recover','POST',{email});
+      if(!res.ok)return authNotify(messageOf(res,'Não foi possível enviar a ligação.'));
+      authNotify(res.data.message);
+      show('authLogin');
+    }finally{setBusy(button,false)}
+  });
+
+  document.getElementById('authNewPasswordForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const password=document.getElementById('authNewPasswordInput').value;
+    const confirm=document.getElementById('authNewPasswordConfirm').value;
+    if(!recoveryToken)return authNotify('A ligação expirou. Solicite uma nova ligação de redefinição.');
+    if(password.length<8)return authNotify('A senha deve ter pelo menos 8 caracteres.');
+    if(password!==confirm)return authNotify('As senhas não coincidem.');
+    const button=document.getElementById('authNewPasswordButton');
+    setBusy(button,true,'A guardar…');
+    try{
+      const res=await api('/api/auth/password','POST',{access_token:recoveryToken,password});
+      if(!res.ok)return authNotify(messageOf(res,'Não foi possível alterar a senha. Solicite uma nova ligação.'));
+      recoveryToken=null;
+      document.getElementById('authNewPasswordForm').reset();
+      authNotify('Senha alterada. Inicie sessão com a nova senha.');
+      show('authLogin');
+    }finally{setBusy(button,false)}
+  });
+
+  document.getElementById('logoutButton')?.addEventListener('click',async()=>{
+    await api('/api/auth/logout','POST');
+    location.reload();
+  });
 })();
 
 </script>

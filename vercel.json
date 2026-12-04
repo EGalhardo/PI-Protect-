@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{index.html,pi_angola_backend.py,assets/**,PI_Angola_Formularios/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/docs/(.*)", "destination": "/PI_Angola_Formularios/$1" },
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/api", "destination": "/api/index" }
+  ]
+}
