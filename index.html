@@ -1197,7 +1197,7 @@ async function openFormModel(formId){
     const data=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(data.detail||'Não foi possível gerar o modelo. Tente novamente.');
     title.textContent=data.label;entity.textContent=data.entity;
-    body.innerHTML=data.fields.map(f=>{const has=!!f.value;return `<div class="form-model-row"><span class="form-model-label">${escapeModelText(f.label)}</span><span class="form-model-value${has?' filled':' todo'}">${has?escapeModelText(f.value):'a confirmar'}</span></div>`}).join('');
+    const aviso=data.aiUnavailable?'<p class="form-model-banner">A IA está temporariamente indisponível. Os campos ficam «a confirmar» e pode voltar a tentar mais tarde.</p>':'';body.innerHTML=aviso+data.fields.map(f=>{const has=!!f.value;return `<div class="form-model-row"><span class="form-model-label">${escapeModelText(f.label)}</span><span class="form-model-value${has?' filled':' todo'}">${has?escapeModelText(f.value):'a confirmar'}</span></div>`}).join('');
   }catch(e){body.innerHTML='';const p=document.createElement('p');p.className='form-model-note';p.textContent=e.message;body.appendChild(p)}
 }
 document.addEventListener('click',e=>{

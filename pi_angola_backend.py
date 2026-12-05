@@ -36,6 +36,8 @@ OPENAI_API_URL = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1/response
 # separate from OPENAI_API_KEY and is never read by browser-facing code.
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "openai/gpt-5.3-codex").strip()
+# Segundo modelo gratuito, usado só se o principal atingir o limite ou ficar indisponível.
+OPENROUTER_FALLBACK_MODEL = os.getenv("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-26b-a4b-it:free").strip()
 OPENROUTER_API_URL = os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1/responses").strip()
 OPENROUTER_HTTP_REFERER = os.getenv("OPENROUTER_HTTP_REFERER", "").strip()
 CODEX_CIRCUIT_SECONDS = max(5, int(os.getenv("CODEX_CIRCUIT_SECONDS", "120")))
@@ -357,43 +359,36 @@ async def _call_openai_responses(input_messages: list[dict[str, str]]) -> str:
     )
 
 
-async def _call_codex_responses(input_messages: list[dict[str, str]]) -> str:
+async def _call_codex_responses(input_messages: list[dict[str, str]], model: str | None = None) -> str:
     """Call the Codex model through OpenRouter's OpenResponses-compatible API."""
     headers = {"X-OpenRouter-Title": "Protect IP"}
     if OPENROUTER_HTTP_REFERER:
         headers["HTTP-Referer"] = OPENROUTER_HTTP_REFERER
     return await _post_responses_api(
-        provider="openrouter", model=OPENROUTER_MODEL, api_url=OPENROUTER_API_URL,
+        provider="openrouter", model=model or OPENROUTER_MODEL, api_url=OPENROUTER_API_URL,
         api_key=OPENROUTER_API_KEY, input_messages=input_messages,
         extra_headers=headers, include_store=False,
     )
 
 
 async def _call_assistant(input_messages: list[dict[str, str]]) -> tuple[str, str, str]:
-    """Codex via OpenRouter first. On rate limit or account refusal (402/401/403/404), use the direct OpenAI API."""
-    if OPENROUTER_API_KEY:
+    """Só modelos gratuitos via OpenRouter: o principal e, se estiver com limite ou indisponível, o alternativo.
+    A OpenAI direta não é usada."""
+    if not OPENROUTER_API_KEY:
+        raise HTTPException(status_code=503, detail="Configure uma chave de IA como segredo no servidor.")
+    models = [OPENROUTER_MODEL]
+    if OPENROUTER_FALLBACK_MODEL and OPENROUTER_FALLBACK_MODEL != OPENROUTER_MODEL:
+        models.append(OPENROUTER_FALLBACK_MODEL)
+    last_exc: Exception | None = None
+    for model in models:
         try:
-            answer = await _call_codex_responses(input_messages)
-            return answer, OPENROUTER_MODEL, "OpenRouter"
+            answer = await _call_codex_responses(input_messages, model)
+            return answer, model, "OpenRouter"
         except (ModelRateLimited, ProviderUnavailable) as exc:
-            if not OPENAI_API_KEY:
-                if isinstance(exc, ModelRateLimited):
-                    raise HTTPException(status_code=503, detail="O modelo Codex atingiu o limite temporário. Tente novamente mais tarde.") from exc
-                raise HTTPException(status_code=502, detail="O serviço de IA não está disponível neste momento. Tente novamente mais tarde.") from exc
-            try:
-                answer = await _call_openai_responses(input_messages)
-                return answer, OPENAI_MODEL, "OpenAI API (alternativa)"
-            except (ModelRateLimited, ProviderUnavailable) as exc2:
-                raise HTTPException(status_code=503, detail="Os serviços de IA não estão disponíveis neste momento. Tente novamente mais tarde.") from exc2
-    if OPENAI_API_KEY:
-        try:
-            answer = await _call_openai_responses(input_messages)
-            return answer, OPENAI_MODEL, "OpenAI API"
-        except ModelRateLimited as exc:
-            raise HTTPException(status_code=503, detail="O serviço de IA atingiu o limite temporário. Tente novamente mais tarde.") from exc
-        except ProviderUnavailable as exc:
-            raise HTTPException(status_code=502, detail="O serviço de IA não está disponível neste momento. Tente novamente mais tarde.") from exc
-    raise HTTPException(status_code=503, detail="Configure uma chave de IA como segredo no servidor.")
+            last_exc = exc
+    if isinstance(last_exc, ModelRateLimited):
+        raise HTTPException(status_code=503, detail="O serviço de IA atingiu o limite temporário. Tente novamente mais tarde.") from last_exc
+    raise HTTPException(status_code=503, detail="Os serviços de IA não estão disponíveis neste momento. Tente novamente mais tarde.") from last_exc
 
 
 def _bounded_history(history: Any, current_input: str) -> list[dict[str, str]]:
@@ -694,11 +689,18 @@ async def conversation_form_model(session_id: str, form_id: str, request: Reques
         lines.insert(0, content)
         total += len(content)
     values: dict[str, str] = {}
+    ai_unavailable = False
     if lines:
-        answer, _, _ = await _call_assistant([{"role": "user", "content": _form_model_prompt(form_id, lines)}])
-        values = _parse_form_json(answer)
+        try:
+            answer, _, _ = await _call_assistant([{"role": "user", "content": _form_model_prompt(form_id, lines)}])
+            values = _parse_form_json(answer)
+        except HTTPException as exc:
+            if exc.status_code not in (502, 503, 504):
+                raise
+            ai_unavailable = True
     fields = [{"key": key, "label": label, "value": values.get(key, "")} for key, label in spec["fields"]]
-    return {"form": form_id, "label": spec["label"], "entity": spec["entity"], "fields": fields, "saved": False}
+    return {"form": form_id, "label": spec["label"], "entity": spec["entity"], "fields": fields, "saved": False,
+            "aiUnavailable": ai_unavailable}
 
 
 @app.post("/api/conversations/{session_id}/turns")
