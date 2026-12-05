@@ -7,6 +7,7 @@ them to the OpenAI Responses API; there is deliberately no rule-based fallback.
 from __future__ import annotations
 
 import io
+import json
 from functools import lru_cache
 import math
 import os
@@ -66,17 +67,17 @@ O teu papel é ajudar a perceber que activos de PI o utilizador pode proteger no
 
 COMO CONVERSAS
 - Se o utilizador ainda não descreveu nada, cumprimenta-o, explica em duas ou três frases o que podes fazer e pede-lhe que descreva o projeto: o que faz, como funciona, se tem nome ou logótipo e se já o divulgou ou vendeu.
-- Quando descreve o projeto, mostra que percebeste numa frase simples (por exemplo: «Pelo que percebi, é uma aplicação para…»). Depois indica os activos de PI que podem aplicar-se e pede-lhe que confirme se está certo.
+- Quando descreve o projeto, mostra que percebeste numa frase simples (por exemplo: «Pelo que percebi, é uma aplicação para…»). Depois indica no máximo três activos de PI que podem aplicar-se, uma linha cada, com o motivo em poucas palavras, e pede-lhe que confirme.
 - Não faças perguntas abertas do tipo «o que pretende proteger?». Quem não sabe os activos conta com a tua sugestão.
-- Faz no máximo três perguntas simples para completar o que falta, e uma coisa de cada vez sempre que possível.
+- Faz no máximo duas perguntas simples para completar o que falta, uma de cada vez sempre que possível.
 - Só dás a resposta final depois de o utilizador confirmar os dados essenciais. Se já tiver dado tudo, podes avançar directamente.
 - Se fizer uma pergunta concreta, responde primeiro a essa pergunta e só depois retomas o projeto.
 - Reconhece o que o utilizador disse, usa o nome do projeto quando o souberes e evita frases feitas e repetições.
 - Não uses asteriscos, cardinais nem outra formatação. Escreve frases simples; usa listas com hífen ou números só quando ajudarem.
 
 LIMITES DE TAMANHO
-- Uma mensagem com perguntas tem no máximo 120 palavras.
-- A resposta final tem no máximo 180 palavras, incluindo os formulários de referência.
+- Uma mensagem com perguntas tem no máximo 60 palavras e no máximo duas perguntas.
+- A resposta final tem no máximo 100 palavras. Escreve só o essencial: os activos, os formulários, o próximo passo e uma nota curta.
 
 REGRAS DE EXACTIDÃO E SEGURANÇA
 - A base documental contém documentos das páginas do IAPI e do SENADIAC. Não afirmes que é completa ou actualizada; diz quando não encontrares apoio suficiente.
@@ -92,12 +93,12 @@ REGRAS DE EXACTIDÃO E SEGURANÇA
 - Quando não tiveres certeza, diz isso e pergunta ou recomenda confirmar com a entidade competente.
 
 FORMULÁRIOS DE REFERÊNCIA
-- Indica só os formulários que se aplicam, com o nome e a entidade, e os campos principais em linhas «Campo: valor».
-- Usa apenas dados que o utilizador confirmou. Campo sem dado confirmado fica «a confirmar». Nunca preenchas áreas reservadas à entidade, nem assinaturas ou declarações.
+- Na resposta final, indica só o nome de cada formulário que se aplica, um por linha, sem campos nem valores. A aplicação mostra o formulário preenchido quando o utilizador clica no nome, por isso não expliques os campos no texto.
+- Nunca preenchas áreas reservadas à entidade, nem assinaturas ou declarações.
 - Formulários disponíveis: Pedido de Registo de Marca (IAPI, preenchível); Pedido de Exame de Anterioridade ou Busca de marca (IAPI, preenchível); Formulário de Pedidos de Criações e Inovações Industriais, para patentes, modelos de utilidade e desenhos (IAPI, PDF sem campos preenchíveis: diz que é preenchido à mão e indica os campos principais); Requerimento para o Registo de Obras Intelectuais (SENADIAC, preenchível).
 
 FECHO
-- Quando dás a resposta final, termina com uma nota curta: a decisão cabe ao IAPI ou ao SENADIAC e isto não substitui aconselhamento jurídico.
+- Quando dás a resposta final, termina com uma frase curta: a decisão cabe ao IAPI ou ao SENADIAC e isto não substitui aconselhamento jurídico.
 """
 
 STOP = set("a o os as um uma uns umas de da do das dos em no na nos nas por para com sem que se ao aos à às e ou é ser ter foi são como sobre informação formulário formulários requisitos requerente requerentes documento documentos registo pedido preciso pretende quais qual como que pode para sua seus suas".split())
@@ -594,6 +595,110 @@ def conversation_history(session_id: str, request: Request, response: Response) 
         return {"sessionId": cid, "found": False, "history": []}
     history = _load_history_with_sources(token, uid, cid, 200)
     return {"sessionId": cid, "found": True, "history": history}
+
+
+# Modelos de formulário preenchidos só com dados que o utilizador indicou na própria conversa.
+# Modelos de inspiração: não são guardados, não são submetidos e os campos sem dado ficam «a confirmar».
+FORM_MODEL_MAX_CHARS = 6000
+_MARCA_FIELDS = [
+    ("sign_name", "Nome ou sinal da marca"),
+    ("sign_type", "Tipo de marca (nominativa, figurativa ou mista)"),
+    ("collective", "Marca individual ou coletiva"),
+    ("classe", "Classe de Nice (1 a 45)"),
+    ("products", "Produtos ou serviços a assinalar"),
+    ("name", "Requerente (nome ou denominação)"),
+    ("address", "Endereço"),
+    ("municipality", "Município"),
+    ("province", "Província"),
+    ("phone", "Telefone"),
+    ("email", "E-mail"),
+]
+FORM_MODEL_FIELDS: dict[str, dict[str, Any]] = {
+    "registo_marca": {"label": "Pedido de Registo de marca", "entity": "IAPI", "fields": _MARCA_FIELDS},
+    "busca_marca": {"label": "Pedido de Exame de Anterioridade de Busca", "entity": "IAPI", "fields": _MARCA_FIELDS},
+    "obra_senadiac": {
+        "label": "Requerimento para o Registo de Obras Intelectuais",
+        "entity": "SENADIAC",
+        "fields": [
+            ("title", "Título da obra"),
+            ("genre", "Género da obra"),
+            ("created_date", "Data de criação"),
+            ("published", "Obra publicada (sim ou não)"),
+            ("description", "Descrição resumida"),
+            ("name", "Autor ou titular (nome)"),
+            ("address", "Endereço"),
+            ("municipality", "Município"),
+            ("province", "Província"),
+            ("phone", "Telefone"),
+            ("email", "E-mail"),
+            ("link", "Vínculo com a obra (autor ou cessionário)"),
+        ],
+    },
+}
+
+
+def _form_model_prompt(form_id: str, user_lines: list[str]) -> str:
+    spec = FORM_MODEL_FIELDS[form_id]
+    keys = ", ".join(key for key, _ in spec["fields"])
+    messages = "\n".join(f"- {line}" for line in user_lines)
+    return (
+        f"Tarefa: preencher o modelo «{spec['label']} ({spec['entity']})» só com os dados que o utilizador indicou nas mensagens abaixo. "
+        f"Devolve apenas um objeto JSON com estas chaves: {keys}. "
+        "Cada valor é uma string curta. Se o utilizador não indicou um dado, usa uma string vazia. "
+        "Não inventes, não completes com exemplos e não uses outras fontes. "
+        "Para collective usa «individual» ou «coletiva»; para published usa «sim» ou «não»; para link usa «autor» ou «cessionário»; "
+        "para products junta os produtos ou serviços com «; ». Não escrevas nada fora do JSON.\n\n"
+        "MENSAGENS DO UTILIZADOR:\n" + messages
+    )
+
+
+def _parse_form_json(text: str) -> dict[str, str]:
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return {}
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out: dict[str, str] = {}
+    for key, value in data.items():
+        if not isinstance(key, str):
+            continue
+        if isinstance(value, list):
+            value = "; ".join(str(item) for item in value)
+        out[key] = "" if value is None else str(value).strip()[:300]
+    return out
+
+
+@app.get("/api/conversations/{session_id}/forms/{form_id}")
+async def conversation_form_model(session_id: str, form_id: str, request: Request, response: Response) -> dict[str, Any]:
+    """Modelo de inspiração preenchido só com os dados que o utilizador indicou nesta conversa. Não é guardado."""
+    token, uid, _ = await run_in_threadpool(_require_user, request, response)
+    cid = _check_conversation_id(session_id)
+    spec = FORM_MODEL_FIELDS.get(form_id)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Formulário não encontrado.")
+    if not await run_in_threadpool(_get_own_conversation, token, uid, cid):
+        raise HTTPException(status_code=404, detail="Conversa não encontrada.")
+    history = await run_in_threadpool(_load_history, token, uid, cid, 60)
+    lines: list[str] = []
+    total = 0
+    for item in reversed([h for h in history if h["role"] == "user"]):
+        content = item["content"].strip()
+        if not content:
+            continue
+        if total + len(content) > FORM_MODEL_MAX_CHARS:
+            break
+        lines.insert(0, content)
+        total += len(content)
+    values: dict[str, str] = {}
+    if lines:
+        answer, _, _ = await _call_assistant([{"role": "user", "content": _form_model_prompt(form_id, lines)}])
+        values = _parse_form_json(answer)
+    fields = [{"key": key, "label": label, "value": values.get(key, "")} for key, label in spec["fields"]]
+    return {"form": form_id, "label": spec["label"], "entity": spec["entity"], "fields": fields, "saved": False}
 
 
 @app.post("/api/conversations/{session_id}/turns")
