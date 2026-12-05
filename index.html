@@ -709,7 +709,7 @@ html[data-theme="dark"] .profile-menu-item:hover,html[data-theme="dark"] .profil
   <div class="nav-label">Menu principal</div>
   <nav class="nav" id="desktopNav"></nav>
   <div class="sidebar-bottom">
-    <button class="btn btn-secondary" type="button" id="sideLogout" style="width:100%;justify-content:center">Log Out</button>
+    <button class="btn btn-secondary" type="button" id="sideLogout" style="width:100%;justify-content:center">LogOut</button>
   </div>
 </aside>
 <main class="main">
@@ -804,7 +804,7 @@ Object.assign(icons,{flask:'<path d="M9 3h6M10 3v6l-5.5 9A2 2 0 0 0 6.2 21h11.6a
 function ic(name,size=18){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.spark}</svg>`}
 const pages=[['home','Início','home'],['discover','Procurar','search'],['chat','Chat','chat'],['documents','Documentos','files'],['profile','Perfil','user']];
 function navHTML(){return pages.map(([id,label,icon])=>`<button class="nav-btn ${id==='home'?'active':''}" data-page="${id}">${ic(icon)}<span>${label}</span></button>`).join('')}
-icons.logout='<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>';document.getElementById('desktopNav').innerHTML=navHTML()+'<button class="nav-btn nav-logout" type="button" id="desktopLogout">'+ic('logout')+'<span>LogOut</span></button>';document.getElementById('mobileNav').innerHTML=navHTML();
+icons.logout='<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>';document.getElementById('desktopNav').innerHTML=navHTML();document.getElementById('mobileNav').innerHTML=navHTML();
 const setIcon=(id,name,size)=>{const el=document.getElementById(id);if(el)el.innerHTML=ic(name,size)};
 [['micTop','mic'],['homeMetricIconConversations','chat'],['homeMetricIconTemplates','files'],['homeMetricIconViewed','check'],['arrowHero','arrow'],['heroSpark','spark'],['statIcon1','spark'],['statIcon2','spark'],['nextArrow1','arrow'],['nextArrow2','arrow'],['statIcon3','files'],['act1','chat'],['act2','tag'],['act3','fileText'],['tipIcon','light'],['arrowExplore','arrow'],['searchIcon','search'],['searchBtnIcon','spark'],['resetIcon','clock'],['botIcon','spark'],['sendIcon','send'],['shieldIcon','shield'],['downloadIcon','download'],['moreIcon','more'],['editIcon','edit'],['smallDownloadIcon','download'],['profileEditIcon','edit'],['sett1','bell'],['sett2','check'],['sett3','lock'],['sett4','globe']].forEach(a=>setIcon(...a));
 const themeToggle=document.getElementById('themeToggle');
@@ -1627,11 +1627,9 @@ const resetPasswordButton=document.getElementById('resetPasswordButton'),passwor
   document.addEventListener('click',e=>{if(profileMenu&&!profileMenu.hidden&&!e.target.closest('.top-profile-wrap'))setProfileMenu(false)});
 
   const logoutConfirm=document.getElementById('logoutConfirm');
-  const desktopLogout=document.getElementById('desktopLogout');
   let logoutReturnFocus=null;
   function openLogoutConfirm(){if(!logoutConfirm)return;logoutReturnFocus=document.activeElement;logoutConfirm.hidden=false;document.getElementById('logoutCancel')?.focus()}
   function closeLogoutConfirm(){if(!logoutConfirm||logoutConfirm.hidden)return;logoutConfirm.hidden=true;logoutReturnFocus?.focus?.()}
-  desktopLogout?.addEventListener('click',openLogoutConfirm);
   document.getElementById('sideLogout')?.addEventListener('click',openLogoutConfirm);
   document.getElementById('logoutCancel')?.addEventListener('click',closeLogoutConfirm);
   document.getElementById('logoutConfirmButton')?.addEventListener('click',()=>{logoutConfirm.hidden=true;endSession()});
