@@ -6,6 +6,8 @@ them to the OpenAI Responses API; there is deliberately no rule-based fallback.
 """
 from __future__ import annotations
 
+import io
+from functools import lru_cache
 import math
 import os
 import re
@@ -73,6 +75,9 @@ REGRAS DE EXACTIDÃO E SEGURANÇA:
 - Quando os excertos contiverem a informação pedida (taxas, requisitos, prazos, formulários, contactos), responde diretamente com esses dados, indica a entidade e a fonte, e recorda a confirmação junto da entidade. Se a moeda não estiver indicada no documento, não a inventes.
 - Não uses asteriscos nem outra formatação markdown; escreve em texto simples com listas quando for útil.
 - Responde de forma conversacional e concisa. Quando for útil, enumera próximos passos e indica documentos/fontes consultados.
+- Direito de autor, programas de computador e outras obras intelectuais registam-se no SENADIAC, nunca no IAPI. Marcas, patentes, modelos de utilidade e desenhos ou modelos industriais registam-se no IAPI.
+- Não reveles o modelo de IA, o fornecedor nem quem o desenvolveu. Se perguntarem, responde apenas que és o Assistente de Propriedade Intelectual da aplicação PI Angola.
+- Mantém a resposta objetiva: no máximo cerca de 600 palavras.
 """
 
 STOP = set("a o os as um uma uns umas de da do das dos em no na nos nas por para com sem que se ao aos à às e ou é ser ter foi são como sobre informação formulário formulários requisitos requerente requerentes documento documentos registo pedido preciso pretende quais qual como que pode para sua seus suas".split())
@@ -239,6 +244,18 @@ class ModelRateLimited(Exception):
     """Internal signal for a provider/model returning HTTP 429 or a live circuit."""
 
 
+class ProviderUnavailable(Exception):
+    """Internal signal: the provider refused the request for account or model reasons (402, 401, 403, 404)."""
+
+    def __init__(self, provider: str, status: int) -> None:
+        super().__init__(f"{provider}:{status}")
+        self.provider = provider
+        self.status = status
+
+
+FAILOVER_STATUSES = (401, 402, 403, 404)
+
+
 _circuit_until: dict[tuple[str, str], float] = {}
 _circuit_lock = threading.Lock()
 
@@ -291,6 +308,8 @@ async def _post_responses_api(
     if response.status_code == 429:
         _trip_circuit(provider, model)
         raise ModelRateLimited(f"{provider}:{model}")
+    if response.status_code in FAILOVER_STATUSES:
+        raise ProviderUnavailable(provider, response.status_code)
     if response.status_code >= 400:
         # Never expose the raw upstream response; it may include account/config details.
         if response.status_code in (401, 403):
@@ -330,25 +349,29 @@ async def _call_codex_responses(input_messages: list[dict[str, str]]) -> str:
 
 
 async def _call_assistant(input_messages: list[dict[str, str]]) -> tuple[str, str, str]:
-    """Prefer Codex; when its model is rate-limited, use the pre-existing OpenAI path."""
+    """Codex via OpenRouter first. On rate limit or account refusal (402/401/403/404), use the direct OpenAI API."""
     if OPENROUTER_API_KEY:
         try:
             answer = await _call_codex_responses(input_messages)
-            return answer, OPENROUTER_MODEL, "Codex via OpenRouter"
-        except ModelRateLimited:
+            return answer, OPENROUTER_MODEL, "OpenRouter"
+        except (ModelRateLimited, ProviderUnavailable) as exc:
             if not OPENAI_API_KEY:
-                raise HTTPException(status_code=503, detail="O modelo Codex atingiu o limite temporário. Tente novamente mais tarde.")
+                if isinstance(exc, ModelRateLimited):
+                    raise HTTPException(status_code=503, detail="O modelo Codex atingiu o limite temporário. Tente novamente mais tarde.") from exc
+                raise HTTPException(status_code=502, detail="O serviço de IA não está disponível neste momento. Tente novamente mais tarde.") from exc
             try:
                 answer = await _call_openai_responses(input_messages)
                 return answer, OPENAI_MODEL, "OpenAI API (alternativa)"
-            except ModelRateLimited as exc:
-                raise HTTPException(status_code=503, detail="Os serviços de IA atingiram limites temporários. Tente novamente mais tarde.") from exc
+            except (ModelRateLimited, ProviderUnavailable) as exc2:
+                raise HTTPException(status_code=503, detail="Os serviços de IA não estão disponíveis neste momento. Tente novamente mais tarde.") from exc2
     if OPENAI_API_KEY:
         try:
             answer = await _call_openai_responses(input_messages)
             return answer, OPENAI_MODEL, "OpenAI API"
         except ModelRateLimited as exc:
             raise HTTPException(status_code=503, detail="O serviço de IA atingiu o limite temporário. Tente novamente mais tarde.") from exc
+        except ProviderUnavailable as exc:
+            raise HTTPException(status_code=502, detail="O serviço de IA não está disponível neste momento. Tente novamente mais tarde.") from exc
     raise HTTPException(status_code=503, detail="Configure uma chave de IA como segredo no servidor.")
 
 
@@ -381,19 +404,18 @@ def status() -> dict[str, Any]:
     codex_ready = bool(OPENROUTER_API_KEY)
     openai_ready = bool(OPENAI_API_KEY)
     ready = codex_ready or openai_ready
-    provider = "Codex via OpenRouter" if codex_ready else "OpenAI API"
-    model = OPENROUTER_MODEL if codex_ready else OPENAI_MODEL
+    # Public endpoint: no model or provider names (they are internal configuration).
     return {
         "ok": True,
-        "assistant": provider,
-        "provider": provider,
-        "model": model,
+        "assistant": "Assistente PI",
+        "provider": "Assistente PI",
+        "model": "Assistente PI",
         "providerConfigured": ready,
         "codexConfigured": codex_ready,
         "openaiFallbackConfigured": openai_ready,
         "ready": ready,
         "documentSources": len({chunk["source"] for chunk in DOC_CHUNKS}),
-        "message": "Codex configurado no servidor." if codex_ready else ("OpenAI configurado no servidor." if openai_ready else "Chave da API por configurar no servidor."),
+        "message": "Assistente configurado no servidor." if ready else "Chave da API por configurar no servidor.",
     }
 
 
@@ -526,7 +548,7 @@ async def chat(body: ChatRequest, request: Request, response: Response) -> dict[
     input_messages = _bounded_history(history, current_input)
     answer, response_model, response_provider = await _call_assistant(input_messages)
     await run_in_threadpool(_save_turn, token, uid, cid, user_text, answer, refs, conversation)
-    return {"answer": answer, "sources": refs, "model": response_model, "provider": response_provider, "guided": False, "simulated": False}
+    return {"answer": answer, "sources": refs, "model": "Assistente PI", "provider": "Assistente PI", "guided": False, "simulated": False}
 
 
 @app.get("/api/conversations")
@@ -1238,7 +1260,9 @@ def interview_report(state: dict[str, Any]) -> dict[str, Any]:
     lines += ["## 7. Formulários necessários"]
     lines += [f"- {f}" for f in forms] or ["- Nenhum formulário necessário com as respostas dadas."]
     lines += [""]
-    lines += ["## 8. Formulários preenchidos", "- Ainda não disponível. Será preenchido na fase 3, com os dados deste projeto.", ""]
+    lines += ["## 8. Formulários preenchidos"]
+    lines += [f"- {n}" for n in _form_notes({a["id"] for a in assets})]
+    lines += [""]
     lines += ["## 9. Documentos complementares"]
     lines += [f"- {d}" for d in documents] or ["- Prova de autoria e de data de criação, para cada criação."]
     lines += [""]
@@ -1271,9 +1295,12 @@ def _interview_view(row: dict[str, Any]) -> dict[str, Any]:
     state["status"] = row.get("status", "em_curso")
     question = None if state["status"] == "concluida" else interview_next(state)
     report = interview_report(state)
+    forms = _applicable_forms({a["id"] for a in report["assets"]})
+    genres = list(senadiac_genres()) if any(f["id"] == "obra_senadiac" for f in forms) else []
     return {"id": row["id"], "status": state["status"], "question": question,
             "answered": len(state.get("answers", {})), "signals": report["signals"],
-            "description": row.get("description", ""), "report": report}
+            "description": row.get("description", ""), "report": report, "forms": forms, "genres": genres}
+
 
 def _interview_get(token: str, uid: str, iid: str) -> dict[str, Any] | None:
     r = _sb_request("GET", "/rest/v1/interviews", token=token, params={
@@ -1354,6 +1381,318 @@ def interview_answer(interview_id: str, body: InterviewAnswerIn, request: Reques
     status = "em_curso" if interview_next(state) else "concluida"
     saved = _interview_save(token, uid, iid, {"state": state, "status": status, "description": state["description"]})
     return _interview_view(saved)
+
+
+# ---------------------------------------------------------------------------
+# Formulários preenchidos (fase 3). Preenchem os originais DOCX do IAPI e do SENADIAC
+# com os dados indicados pelo utilizador. O ficheiro é devolvido na resposta e não é guardado
+# no servidor. Assinaturas, datas e campos não indicados ficam em branco para completar à mão.
+# ---------------------------------------------------------------------------
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+FORM_SPECS: dict[str, dict[str, Any]] = {
+    "registo_marca": {
+        "label": "Pedido de Registo de marca (IAPI)",
+        "file": DOC_ROOT / "IAPI" / "originais" / "Pedido_de_Registo_0a21a682d8.docx",
+        "assets": {"brand_name", "logo"},
+        "filename": "pedido_de_registo_marca.docx",
+    },
+    "busca_marca": {
+        "label": "Pedido de Exame de Anterioridade de Busca (IAPI)",
+        "file": DOC_ROOT / "IAPI" / "originais" / "Buscas_45b678d6c3.docx",
+        "assets": {"brand_name", "logo"},
+        "filename": "pedido_de_busca_marca.docx",
+    },
+    "obra_senadiac": {
+        "label": "Requerimento para o Registo de Obras Intelectuais (SENADIAC)",
+        "file": DOC_ROOT / "SENADIAC" / "requerimento_para_o_registo_de_obras_intelectuais_651481287623869e5db681.docx",
+        "assets": {"software_code", "documentation", "creative_work"},
+        "filename": "requerimento_senadiac_obra.docx",
+    },
+}
+# Índices de parágrafos dos originais (contados por ordem de documento, validados na inspeção).
+_REGISTO_PRODUCT_PARS = [47, 48, 50, 52, 54, 56, 58]
+_SENADIAC_PARS = {"title": 44, "date": 45, "publication": 167, "name": 181, "id": 182, "address": 192,
+                  "municipality": 195, "province": 196, "phone": 197, "email": 199, "link": (200, 201),
+                  "description_header": 258, "description": 259}
+_SENADIAC_GENRE_RANGE = range(48, 165)
+
+
+def _par_text(p_el) -> str:
+    from docx.text.paragraph import Paragraph
+    return Paragraph(p_el, None).text
+
+
+def _set_par(p_el, text: str) -> None:
+    from docx.text.paragraph import Paragraph
+    para = Paragraph(p_el, None)
+    runs = para.runs
+    if not runs:
+        para.add_run(text)
+        return
+    runs[0].text = text
+    for run in runs[1:]:
+        run.text = ""
+
+
+def _box(text: str, label: str, on: bool) -> str:
+    """Marca a caixa do rótulo (a caixa original é o traço que o precede)."""
+    box = "☒" if on else "☐"
+    return re.sub(r"-(\s*)(" + re.escape(label) + r")", lambda m: box + m.group(1) + m.group(2), text)
+
+
+def _add_cell_par(table, text: str) -> None:
+    """Acrescenta uma linha ao campo de reprodução (célula única do quadro oficial)."""
+    table.rows[0].cells[0].add_paragraph(text)
+
+
+def _norm_label(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+@lru_cache(maxsize=1)
+def senadiac_genres() -> tuple[str, ...]:
+    """Lista oficial de géneros do requerimento SENADIAC, lida do original."""
+    from docx import Document
+    from docx.oxml.ns import qn
+    doc = Document(str(FORM_SPECS["obra_senadiac"]["file"]))
+    allp = list(doc.element.body.iter(qn("w:p")))
+    genres: list[str] = []
+    for idx in _SENADIAC_GENRE_RANGE:
+        label = _norm_label(_par_text(allp[idx]))
+        if label and label not in genres:
+            genres.append(label)
+    return tuple(genres)
+
+
+def _applicable_forms(asset_ids: set[str]) -> list[dict[str, str]]:
+    return [{"id": form_id, "label": spec["label"]} for form_id, spec in FORM_SPECS.items() if spec["assets"] & asset_ids]
+
+
+def _form_notes(asset_ids: set[str]) -> list[str]:
+    notes: list[str] = []
+    if asset_ids & {"brand_name", "logo"}:
+        notes.append("Pedido de Registo de marca (IAPI) e Pedido de Exame de Anterioridade de Busca (IAPI): podem ser gerados em Word a partir do original oficial, com os dados indicados.")
+    if asset_ids & {"software_code", "documentation", "creative_work"}:
+        notes.append("Requerimento para o Registo de Obras Intelectuais (SENADIAC): pode ser gerado em Word a partir do original oficial, com os dados indicados.")
+    if asset_ids & {"invention", "design"}:
+        notes.append("Pedido de Criações e Inovações Industriais (IAPI): o original é um PDF sem campos preenchíveis e não é preenchido automaticamente nesta fase. Use as secções 1, 2 e 4 deste relatório para o preencher.")
+    if not notes:
+        notes.append("Nenhum formulário a preencher com as respostas dadas.")
+    else:
+        notes.append("Assinaturas, datas e campos não indicados ficam em branco para completar à mão.")
+    return notes
+
+
+def _check_phone(value: str) -> bool:
+    return bool(re.fullmatch(r"[+\d][\d\s()/-]{5,28}", value or ""))
+
+
+def _check_email(value: str) -> bool:
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value or ""))
+
+
+class FormRequesterIn(BaseModel):
+    name: str = Field(default="", max_length=120)
+    id_number: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=200)
+    municipality: str = Field(default="", max_length=80)
+    province: str = Field(default="", max_length=80)
+    phone: str = Field(default="", max_length=30)
+    email: str = Field(default="", max_length=120)
+    link: str = Field(default="", max_length=20)
+
+
+class FormWorkIn(BaseModel):
+    sign_name: str = Field(default="", max_length=120)
+    sign_type: str = Field(default="", max_length=20)
+    collective: bool | None = None
+    classe: str = Field(default="", max_length=3)
+    products: list[str] = Field(default_factory=list, max_length=7)
+    title: str = Field(default="", max_length=200)
+    genre: str = Field(default="", max_length=120)
+    published: bool | None = None
+    created_date: str = Field(default="", max_length=10)
+    description: str = Field(default="", max_length=3000)
+
+
+class FormFillIn(BaseModel):
+    requester: FormRequesterIn
+    work: FormWorkIn = Field(default_factory=FormWorkIn)
+
+
+def _form_errors(form_id: str, body: FormFillIn) -> list[str]:
+    req, work = body.requester, body.work
+    errors: list[str] = []
+    if len(req.name.strip()) < 3:
+        errors.append("nome ou denominação social")
+    if len(req.address.strip()) < 5:
+        errors.append("endereço")
+    if len(req.municipality.strip()) < 2:
+        errors.append("município")
+    if len(req.province.strip()) < 2:
+        errors.append("província")
+    if not _check_phone(req.phone.strip()):
+        errors.append("telefone (ex.: +244 900 000 000)")
+    if not _check_email(req.email.strip()):
+        errors.append("e-mail")
+    if req.link not in ("autor", "cessionario"):
+        errors.append("vínculo com a obra (autor ou cessionário)")
+    if form_id in ("registo_marca", "busca_marca"):
+        if len(work.sign_name.strip()) < 2:
+            errors.append("nome ou sinal da marca")
+        if not (work.classe.strip().isdigit() and 1 <= int(work.classe.strip()) <= 45):
+            errors.append("classe de Nice (um número de 1 a 45; cada pedido corresponde a uma classe)")
+        if work.sign_type not in ("nominativa", "figurativa", "mista"):
+            errors.append("tipo de marca (nominativa, figurativa ou mista)")
+        if work.collective is None:
+            errors.append("marca individual ou coletiva")
+    if form_id == "registo_marca":
+        products = [p.strip() for p in work.products if p and p.strip()]
+        if not products:
+            errors.append("produtos ou serviços (um por linha, até 7)")
+    if form_id == "obra_senadiac":
+        if len(work.title.strip()) < 3:
+            errors.append("título da obra")
+        if work.published is None:
+            errors.append("obra publicada ou inédita")
+        if _norm_label(work.genre) not in senadiac_genres():
+            errors.append("género da obra (escolha da lista oficial)")
+        if work.created_date.strip() and not re.fullmatch(r"\d{2}/\d{2}/\d{4}", work.created_date.strip()):
+            errors.append("data da criação (dd/mm/aaaa)")
+    return errors
+
+
+def _fill_form(form_id: str, body: FormFillIn, default_description: str) -> bytes:
+    from docx import Document
+    from docx.oxml.ns import qn
+    spec = FORM_SPECS[form_id]
+    path = Path(spec["file"])
+    if not path.exists():
+        raise HTTPException(status_code=500, detail="Modelo oficial não encontrado no servidor.")
+    doc = Document(str(path))
+    req, work = body.requester, body.work
+    name = req.name.strip()
+    address = req.address.strip()
+    phone = req.phone.strip()
+    email = req.email.strip()
+    municipality = req.municipality.strip()
+    province = req.province.strip()
+
+    if form_id == "registo_marca":
+        P = doc.paragraphs
+        sign = work.sign_name.strip()
+        classe = work.classe.strip()
+        _set_par(P[16]._p, name)
+        _set_par(P[17]._p, f"ENDEREÇO: {address}")
+        _set_par(P[18]._p, f"CAIXA POSTAL ………………   LOCALIDADE {municipality}   PAÍS Angola")
+        _set_par(P[19]._p, f"TELEFONE {phone}   EMAIL {email}")
+        _set_par(P[22]._p, _box(_par_text(P[22]._p), "MARCA", True))
+        _set_par(P[36]._p, _box(_box(_par_text(P[36]._p), "MARCA INDIVIDUAL", not work.collective), "MARCA COLECTIVA", work.collective))
+        _set_par(P[38]._p, _box(_box(_par_text(P[38]._p), "NOMINATIVA", work.sign_type == "nominativa"), "FIGURATIVA", work.sign_type == "figurativa"))
+        _set_par(P[39]._p, _box(_par_text(P[39]._p), "MISTA", work.sign_type == "mista"))
+        products = [p.strip() for p in work.products if p and p.strip()]
+        for n, idx in enumerate(_REGISTO_PRODUCT_PARS):
+            if n < len(products):
+                _set_par(P[idx]._p, f"{n + 1}. {products[n]}")
+        _set_par(P[61]._p, f"CLASSE {classe}")
+        _set_par(P[94]._p, f"NOME: {name}")
+        _add_cell_par(doc.tables[10], f"Sinal a reproduzir: {sign}")
+        return _save_docx(doc)
+
+    if form_id == "busca_marca":
+        P = doc.paragraphs
+        sign = work.sign_name.strip()
+        classe = work.classe.strip()
+        _set_par(P[16]._p, name)
+        _set_par(P[18]._p, address)
+        _set_par(P[19]._p, f"CAIXA POSTAL ………………   LOCALIDADE {municipality}   PAÍS Angola")
+        _set_par(P[21]._p, f"TELEFONE {phone}   EMAIL {email}")
+        _set_par(P[24]._p, _box(_par_text(P[24]._p), "MARCA", True))
+        _set_par(P[32]._p, _box(_box(_par_text(P[32]._p), "MARCA INDIVIDUAL", not work.collective), "MARCA COLECTIVA", work.collective))
+        _set_par(P[33]._p, _box(_box(_par_text(P[33]._p), "NOMINATIVA", work.sign_type == "nominativa"), "FIGURATIVA", work.sign_type == "figurativa"))
+        _set_par(P[34]._p, _box(_par_text(P[34]._p), "MISTA", work.sign_type == "mista"))
+        _set_par(P[36]._p, f"CLASSE {classe}")
+        _set_par(P[46]._p, f"NOME: {name}")
+        _add_cell_par(doc.tables[5], f"Sinal a pesquisar: {sign}")
+        return _save_docx(doc)
+
+    # SENADIAC
+    allp = list(doc.element.body.iter(qn("w:p")))
+    if not _norm_label(_par_text(allp[_SENADIAC_PARS["description_header"]])).startswith("6. DISCRIÇÃO"):
+        raise HTTPException(status_code=500, detail="Modelo SENADIAC diferente do esperado.")
+    _set_par(allp[_SENADIAC_PARS["title"]], f"2.1 TÍTULO DA OBRA: {work.title.strip()}")
+    if work.created_date.strip():
+        _set_par(allp[_SENADIAC_PARS["date"]], f"DATA DA CRIAÇÃO: {work.created_date.strip()}")
+    pub, ined = ("X", "   ") if work.published else ("   ", "X")
+    _set_par(allp[_SENADIAC_PARS["publication"]], f"2.3 A OBRA Intelectual é ({pub}) Publicada;  ({ined})Inédita")
+    wanted = _norm_label(work.genre)
+    for idx in _SENADIAC_GENRE_RANGE:
+        if _norm_label(_par_text(allp[idx])) == wanted:
+            cell = allp[idx]
+            while cell is not None and cell.tag != qn("w:tc"):
+                cell = cell.getparent()
+            prev = cell.getprevious() if cell is not None else None
+            if prev is not None and prev.tag == qn("w:tc"):
+                mark_p = prev.findall(qn("w:p"))[0]
+                _set_par(mark_p, "X")
+            break
+    _set_par(allp[_SENADIAC_PARS["name"]], f"NOME: {name}")
+    if req.id_number.strip():
+        _set_par(allp[_SENADIAC_PARS["id"]], f"N.º DE IDENTIDADE: {req.id_number.strip()}")
+    _set_par(allp[_SENADIAC_PARS["address"]], f"ENDEREÇO COMPLETO (n.º casa, avenida, rua, travessa, etc.): {address}")
+    _set_par(allp[_SENADIAC_PARS["municipality"]], f"MUNICÍPIO: {municipality}")
+    _set_par(allp[_SENADIAC_PARS["province"]], f"PROVINCIA: {province}")
+    _set_par(allp[_SENADIAC_PARS["phone"]], f"TELEFONE: {phone}")
+    _set_par(allp[_SENADIAC_PARS["email"]], f"E-MAIL/SITE: {email}")
+    for idx in _SENADIAC_PARS["link"]:
+        original = _par_text(allp[idx])
+        updated = original
+        if req.link == "autor":
+            updated = re.sub(r"\(\s*\)(\s*Autor\(a\))", r"(X)\1", updated)
+        else:
+            updated = re.sub(r"\(\s*\)(\s*Cession)", r"(X)\1", updated)
+        if updated != original:
+            _set_par(allp[idx], updated)
+    description = (work.description or default_description or "").strip()[:1500]
+    if description:
+        _set_par(allp[_SENADIAC_PARS["description"]], description)
+    return _save_docx(doc)
+
+
+def _save_docx(doc) -> bytes:
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    return buffer.getvalue()
+
+
+
+@app.post("/api/interviews/{interview_id}/forms/{form_id}")
+def interview_form(interview_id: str, form_id: str, body: FormFillIn, request: Request, response: Response) -> Response:
+    token, uid, _ = _require_user(request, response)
+    iid = _check_conversation_id(interview_id)
+    spec = FORM_SPECS.get(form_id)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Formulário não encontrado.")
+    row = _interview_get(token, uid, iid)
+    if not row:
+        raise HTTPException(status_code=404, detail="Entrevista não encontrada.")
+    state = dict(row.get("state") or {})
+    state["status"] = row.get("status", "em_curso")
+    asset_ids = {a["id"] for a in interview_report(state)["assets"]}
+    if not (spec["assets"] & asset_ids):
+        raise HTTPException(status_code=422, detail="Este formulário não se aplica ao projeto desta entrevista.")
+    errors = _form_errors(form_id, body)
+    if errors:
+        raise HTTPException(status_code=422, detail="Dados em falta ou incorretos: " + "; ".join(errors) + ".")
+    try:
+        data = _fill_form(form_id, body, row.get("description", ""))
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=500, detail="Não foi possível gerar o formulário. Tente novamente.")
+    return Response(content=data, media_type=DOCX_MIME,
+                    headers={"Content-Disposition": f'attachment; filename="{spec["filename"]}"', "Cache-Control": "no-store"})
 
 
 @app.get("/api/health")
