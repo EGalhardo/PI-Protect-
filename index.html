@@ -784,6 +784,19 @@ button.top-profile{background:none;border:0;padding:0;cursor:pointer;font:inheri
 .logout-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 html[data-theme="dark"] .profile-menu,html[data-theme="dark"] .logout-dialog{background:#142D52;border-color:#2A4370}
 html[data-theme="dark"] .profile-menu-item:hover,html[data-theme="dark"] .profile-menu-item:focus-visible{background:#1A3562}
+/* Visibilidade no modo escuro (auditoria Playwright): fundos claros herdados do modo claro */
+html[data-theme="dark"] .chat-messages,html[data-theme="dark"] .chat-compose{background:#142D52!important}
+html[data-theme="dark"] .msg .bubble{background:#1A3562!important;color:#E7EEF8!important;border-color:#2A4370}
+html[data-theme="dark"] #messages .bubble a{color:#A9C8F5!important}
+html[data-theme="dark"] .msg.user .bubble{background:#2A4F86!important;color:#FFFFFF!important}
+html[data-theme="dark"] .msg .mini-avatar{background:#1A3562!important;color:#A9C8F5!important}
+html[data-theme="dark"] .privacy-note{background:#1A3562!important;border-color:#2A4370!important;color:#C3CEDD!important}
+html[data-theme="dark"] #shieldIcon svg{stroke:#A9C8F5!important}
+html[data-theme="dark"] .profile-big{background:#1A3562!important;color:#E7EEF8!important}
+html[data-theme="dark"] .form-model-entity{color:#A9C8F5}
+html[data-theme="dark"] .home-next-row{border-bottom-color:#2A4370}
+html[data-theme="dark"] .home-next-row span[id^="nextArrow"] svg,html[data-theme="dark"] .home-next-row span[id^="nextArrow"]{color:#A9C8F5!important;stroke:#A9C8F5!important}
+html[data-theme="dark"] .browse-arrow{background:#1A3562!important;color:#A9C8F5!important;border:1px solid #2A4370}
 </style>
 </head>
 <body class="auth-gate">
