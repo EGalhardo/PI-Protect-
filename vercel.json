@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": "{index.html,pi_angola_backend.py,assets/**,PI_Angola_Formularios/**}"
+      "includeFiles": "{index.html,pi_angola_backend.py,PI_Angola_Formularios/**}"
     }
   },
   "rewrites": [
