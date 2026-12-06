@@ -762,6 +762,7 @@ def _model_or_pending(values: dict[str, str], key: str, limit: int = 300) -> str
 def _model_fill_body(form_id: str, values: dict[str, str]) -> FormFillIn:
     """Converte os valores mostrados no popup no formato do preenchimento oficial."""
     link_raw = _model_text(values, "link", 40).lower()
+    # A extração pode devolver frases como «marca nominativa» ou «Sim, publicada»; lê-se a palavra-chave.
     link = "autor" if "autor" in link_raw else ("cessionario" if "cession" in link_raw else "")
     requester = FormRequesterIn(
         name=_model_or_pending(values, "name", 120),
@@ -773,8 +774,13 @@ def _model_fill_body(form_id: str, values: dict[str, str]) -> FormFillIn:
         link=link,
     )
     if form_id == "obra_senadiac":
-        published_raw = _model_text(values, "published", 20).lower()
-        published = True if published_raw == "sim" else (False if published_raw in ("não", "nao") else None)
+        published_raw = _model_text(values, "published", 40).lower()
+        if re.search(r"\bn(ão|ao)\b|in[eé]dit", published_raw):
+            published = False
+        elif re.search(r"\bsim\b|publica", published_raw):
+            published = True
+        else:
+            published = None
         created = _model_text(values, "created_date", 10)
         work = FormWorkIn(
             title=_model_or_pending(values, "title", 200),
@@ -785,11 +791,12 @@ def _model_fill_body(form_id: str, values: dict[str, str]) -> FormFillIn:
         )
     else:
         collective_raw = _model_text(values, "collective", 20).lower()
-        sign_type = _model_text(values, "sign_type", 20).lower()
+        sign_type_raw = _model_text(values, "sign_type", 60).lower()
+        sign_type = next((t for t in ("nominativa", "figurativa", "mista") if t in sign_type_raw), "")
         products = [p.strip() for p in re.split(r"[;\n]", _model_text(values, "products", 600)) if p.strip()][:7]
         work = FormWorkIn(
             sign_name=_model_or_pending(values, "sign_name", 120),
-            sign_type=sign_type if sign_type in ("nominativa", "figurativa", "mista") else "",
+            sign_type=sign_type,
             collective=True if "colet" in collective_raw else (False if "individ" in collective_raw else None),
             classe=_model_text(values, "classe", 3),
             products=products or ["a confirmar"],
