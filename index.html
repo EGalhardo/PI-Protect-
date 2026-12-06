@@ -1321,7 +1321,7 @@ function appendSourceLinks(wrap,sources){
   usable.forEach(source=>{const btn=document.createElement('button');btn.type='button';btn.className='source-chip';btn.textContent=source.title;btn.addEventListener('click',()=>openSourceModel(source));box.appendChild(btn)});
   wrap.querySelector('.bubble').appendChild(box);
 }
-const SOURCE_FORM_IDS={registro:'registo_marca',busca:'busca_marca',obras:'obra_senadiac'};
+const SOURCE_FORM_IDS={registro:'registo_marca',busca:'busca_marca',obras:'obra_senadiac',informacao:'informacao',averbamento:'averbamento',juncao:'juncao',criacao:'criacao'};
 const formValuesCache=new Map();
 let sourceRequestSeq=0,sourceFilled=null;
 function closeSourceModel(){const d=document.getElementById('sourceDialog');if(d)d.hidden=true;sourceFilled=null;sourceRequestSeq++}
@@ -1357,11 +1357,42 @@ async function downloadSourceFilled(){
     notify('Ficheiro descarregado. Confirme os dados antes de o submeter.');
   }catch(e){notify(e.message||'Não foi possível gerar o ficheiro.')}
 }
+function escapeSourceText(text){return String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sourceDocHtml(text){return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><style>body{margin:0;padding:18px;background:#fff;color:#17243a;font:14px/1.6 Arial,Helvetica,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body>'+escapeSourceText(text)+'</body></html>'}
+function showSourceNote(text,retry){
+  const note=document.getElementById('sourceNote');
+  note.replaceChildren(document.createTextNode(text));
+  if(retry){
+    const button=document.createElement('button');button.type='button';button.textContent='Tentar novamente';
+    button.style.cssText='margin-left:8px;border:1px solid currentColor;background:none;color:inherit;border-radius:8px;padding:3px 9px;cursor:pointer;font:inherit';
+    button.addEventListener('click',retry);note.appendChild(button);
+  }
+  note.hidden=false;
+}
+async function loadFilledSource(seq,source,doc,formId,href,isLocal,official){
+  const sid=chatSessionId,meta=document.getElementById('sourceMeta'),frame=document.getElementById('sourceFrame');
+  try{
+    const {values,aiUnavailable}=await getFormValues(sid,formId);
+    if(seq!==sourceRequestSeq)return;
+    const r=await fetch(`/api/conversations/${encodeURIComponent(sid)}/forms/${encodeURIComponent(formId)}/preview`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({values})});
+    if(r.status===401)return sessionExpired();
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(data.detail||'Não foi possível gerar a pré-visualização.');
+    if(seq!==sourceRequestSeq)return;
+    frame.srcdoc=data.html;frame.hidden=false;document.getElementById('sourceNote').hidden=true;
+    if(aiUnavailable)meta.textContent+=' A IA está temporariamente indisponível: os campos ficam «a confirmar».';
+    sourceFilled={formId,sid,values};
+    setSourceActions(href,isLocal,official,true);
+  }catch(error){
+    if(seq!==sourceRequestSeq)return;
+    frame.srcdoc='';frame.hidden=true;
+    showSourceNote((error.message||'Não foi possível preencher o modelo.')+' ',()=>openSourceModel(source));
+  }
+}
 function openSourceModel(source){
   const doc=(docs||[]).find(d=>d.original===source.href)||null;
   const href=source.href||'';
   const isLocal=href.startsWith('/docs/');
-  const isPdf=/\.pdf(\?|$)/i.test(href);
   const official=source.officialUrl||(doc&&doc.source)||'';
   const formId=doc?SOURCE_FORM_IDS[doc.previewKey]:undefined;
   const seq=++sourceRequestSeq;
@@ -1370,40 +1401,33 @@ function openSourceModel(source){
   document.getElementById('sourceTitle').textContent=doc?doc.title:source.title;
   const meta=document.getElementById('sourceMeta');
   meta.textContent=doc?doc.meta:'Documento oficial consultado pela aplicação.';
-  const frame=document.getElementById('sourceFrame'),note=document.getElementById('sourceNote');
-  frame.removeAttribute('src');frame.srcdoc='';frame.hidden=true;note.hidden=true;note.textContent='';
+  const frame=document.getElementById('sourceFrame');
+  frame.removeAttribute('src');frame.srcdoc='';frame.hidden=true;
+  document.getElementById('sourceNote').hidden=true;
   setSourceActions(href,isLocal,official,false);
   document.getElementById('sourceDialog').hidden=false;
   document.getElementById('sourceClose')?.focus();
   if(formId){
-    // Formulário que o chat consegue preencher: mostra-o com os dados desta conversa.
-    meta.textContent='Modelo preenchido com os dados desta conversa. Não é submetido nem guardado. Os campos sem dado ficam «a confirmar».';
-    note.textContent='A preencher o modelo com os dados desta conversa…';note.hidden=false;
-    const sid=chatSessionId;
-    (async()=>{
-      try{
-        const {values,aiUnavailable}=await getFormValues(sid,formId);
-        if(seq!==sourceRequestSeq)return;
-        const r=await fetch(`/api/conversations/${encodeURIComponent(sid)}/forms/${encodeURIComponent(formId)}/preview`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({values})});
-        if(r.status===401)return sessionExpired();
-        const data=await r.json().catch(()=>({}));
-        if(!r.ok)throw new Error(data.detail||'Não foi possível gerar a pré-visualização.');
-        if(seq!==sourceRequestSeq)return;
-        frame.srcdoc=data.html;frame.hidden=false;note.hidden=true;
-        if(aiUnavailable)meta.textContent+=' A IA está temporariamente indisponível: os campos ficam «a confirmar».';
-        sourceFilled={formId,sid,values};
-        setSourceActions(href,isLocal,official,true);
-      }catch(e){
-        if(seq!==sourceRequestSeq)return;
-        frame.srcdoc=formPreviews[doc.previewKey]||'';frame.hidden=!frame.srcdoc;
-        note.textContent=(e.message||'Não foi possível preencher o modelo.')+' Mostra-se o modelo em branco.';note.hidden=false;
-      }
-    })();
+    meta.textContent='Modelo preenchido com os dados desta conversa. Não é submetido nem guardado. Campos sem dado: «a confirmar».';
+    showSourceNote('A preencher o modelo com os dados desta conversa…');
+    loadFilledSource(seq,source,doc,formId,href,isLocal,official);
     return;
   }
-  if(doc&&formPreviews[doc.previewKey]){frame.srcdoc=formPreviews[doc.previewKey];frame.hidden=false}
-  else if(isLocal&&isPdf){frame.src=href;frame.hidden=false}
-  else{note.textContent='Pré-visualização indisponível para este documento. Use «Abrir original» ou a fonte oficial.';note.hidden=false}
+  // Documento sem modelo de preenchimento: mostra o texto oficial guardado no servidor.
+  showSourceNote('A carregar o documento…');
+  (async()=>{
+    try{
+      const r=await fetch(`/api/sources/text?title=${encodeURIComponent(source.title)}`,{credentials:'same-origin'});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(data.detail||'Documento indisponível.');
+      if(seq!==sourceRequestSeq)return;
+      frame.srcdoc=sourceDocHtml(data.text);frame.hidden=false;
+      document.getElementById('sourceNote').hidden=true;
+    }catch(error){
+      if(seq!==sourceRequestSeq)return;
+      showSourceNote('Pré-visualização indisponível para este documento. Use «Abrir original» ou a fonte oficial.');
+    }
+  })();
 }
 /* FAQ local (variação 1): respostas fixas por palavras-chave. Não envia nem guarda dados pessoais. */
 const FAQ_IAPI_CONTACT='IAPI: Largo 17 de Setembro, Palácio de Vidro, 4.º andar. Tel.: +244 922 40 49 36. E-mail: iapi1992@iapi.gov.ao.';

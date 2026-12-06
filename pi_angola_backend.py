@@ -8,6 +8,7 @@ there is deliberately no rule-based fallback.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 from functools import lru_cache
@@ -669,7 +670,79 @@ FORM_MODEL_FIELDS: dict[str, dict[str, Any]] = {
             ("link", "Vínculo com a obra (autor ou cessionário)"),
         ],
     },
+    "informacao": {"label": "Pedido de Informação", "entity": "IAPI", "fields": _MARCA_FIELDS},
+    "averbamento": {"label": "Pedido de Averbamento ou Alteração", "entity": "IAPI", "fields": _MARCA_FIELDS},
+    "juncao": {"label": "Pedido de Junção de Documentos", "entity": "IAPI", "fields": _MARCA_FIELDS},
+    "criacao": {
+        "label": "Pedido de Criações e Inovações Industriais",
+        "entity": "IAPI",
+        "fields": [
+            ("name", "Requerente (nome ou denominação)"),
+            ("address", "Endereço"),
+            ("municipality", "Município"),
+            ("province", "Província"),
+            ("phone", "Telefone"),
+            ("email", "E-mail"),
+            ("title", "Título ou designação da criação"),
+            ("description", "Descrição resumida"),
+        ],
+    },
 }
+
+
+def _all_form_keys() -> list[tuple[str, str]]:
+    seen: set[str] = set()
+    keys: list[tuple[str, str]] = []
+    for spec in FORM_MODEL_FIELDS.values():
+        for key, label in spec["fields"]:
+            if key not in seen:
+                seen.add(key)
+                keys.append((key, label))
+    return keys
+
+
+# Uma só extração por conversa serve todos os modelos (cada chamada à IA consome a cota por minuto).
+FORM_MODEL_FIELDS["_all"] = {"label": "modelos de formulário", "entity": "IAPI e SENADIAC", "fields": _all_form_keys()}
+_FORM_VALUES_CACHE: dict[str, tuple[float, dict[str, str]]] = {}
+_FORM_VALUES_LOCK = threading.Lock()
+FORM_VALUES_TTL_SECONDS = 900
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE_RE = re.compile(r"(?:\+?244\s?)?9\d{2}[\s-]?\d{3}[\s-]?\d{3}")
+
+
+def _fallback_form_values(user_lines: list[str]) -> dict[str, str]:
+    """Quando a IA está indisponível: só e-mail e telefone, lidos literalmente da conversa."""
+    text = "\n".join(user_lines)
+    values: dict[str, str] = {}
+    email = _EMAIL_RE.search(text)
+    phone = _PHONE_RE.search(text)
+    if email:
+        values["email"] = email.group(0)
+    if phone:
+        values["phone"] = re.sub(r"\s+", " ", phone.group(0)).strip()
+    return values
+
+
+async def _conversation_form_values(uid: str, cid: str, user_lines: list[str]) -> tuple[dict[str, str], bool]:
+    digest = hashlib.sha256("\n".join(user_lines).encode("utf-8")).hexdigest()
+    key = f"{uid}|{cid}|{digest}"
+    now = time.time()
+    with _FORM_VALUES_LOCK:
+        hit = _FORM_VALUES_CACHE.get(key)
+        if hit and now - hit[0] < FORM_VALUES_TTL_SECONDS:
+            return dict(hit[1]), False
+    try:
+        answer, _, _ = await _call_assistant([{"role": "user", "content": _form_model_prompt("_all", user_lines)}])
+    except HTTPException as exc:
+        if exc.status_code not in (502, 503, 504):
+            raise
+        return _fallback_form_values(user_lines), True
+    values = _parse_form_json(answer)
+    with _FORM_VALUES_LOCK:
+        if len(_FORM_VALUES_CACHE) > 300:
+            _FORM_VALUES_CACHE.clear()
+        _FORM_VALUES_CACHE[key] = (now, dict(values))
+    return values, False
 
 
 def _form_model_prompt(form_id: str, user_lines: list[str]) -> str:
@@ -682,7 +755,10 @@ def _form_model_prompt(form_id: str, user_lines: list[str]) -> str:
         "Cada valor é uma string curta. Se o utilizador não indicou um dado, usa uma string vazia. "
         "Não inventes, não completes com exemplos e não uses outras fontes. "
         "Para collective usa «individual» ou «coletiva»; para published usa «sim» ou «não»; para link usa «autor» ou «cessionário»; "
-        "para products junta os produtos ou serviços com «; ». Não escrevas nada fora do JSON. "
+        "para products dá exatamente 5 produtos ou serviços, separados por «; »: primeiro os que o utilizador indicou; "
+        "se forem menos de 5 e o utilizador tiver descrito o projeto, completa com produtos ou serviços relacionados com esse projeto, "
+        "cada um terminado em «(sugerido)». Se não houver projeto descrito, junta só os indicados. "
+        "Não escrevas nada fora do JSON. "
         "IMPORTANTE: name é a pessoa ou empresa que pede o registo (quem indica o seu nome, morada e contactos); "
         "sign_name é o nome da marca ou sinal a registar. Nunca troques estes dois campos. "
         "Exemplo: se o utilizador disser «Sou a Ana Silva» e «quero registar a marca Kwanza», então name = «Ana Silva» e sign_name = «Kwanza». "
@@ -717,7 +793,7 @@ async def conversation_form_model(session_id: str, form_id: str, request: Reques
     token, uid, _ = await run_in_threadpool(_require_user, request, response)
     cid = _check_conversation_id(session_id)
     spec = FORM_MODEL_FIELDS.get(form_id)
-    if not spec:
+    if not spec or form_id.startswith("_"):
         raise HTTPException(status_code=404, detail="Formulário não encontrado.")
     if not await run_in_threadpool(_get_own_conversation, token, uid, cid):
         raise HTTPException(status_code=404, detail="Conversa não encontrada.")
@@ -735,13 +811,7 @@ async def conversation_form_model(session_id: str, form_id: str, request: Reques
     values: dict[str, str] = {}
     ai_unavailable = False
     if lines:
-        try:
-            answer, _, _ = await _call_assistant([{"role": "user", "content": _form_model_prompt(form_id, lines)}])
-            values = _parse_form_json(answer)
-        except HTTPException as exc:
-            if exc.status_code not in (502, 503, 504):
-                raise
-            ai_unavailable = True
+        values, ai_unavailable = await _conversation_form_values(uid, cid, lines)
     fields = [{"key": key, "label": label, "value": values.get(key, "")} for key, label in spec["fields"]]
     return {"form": form_id, "label": spec["label"], "entity": spec["entity"], "fields": fields, "saved": False,
             "aiUnavailable": ai_unavailable}
@@ -774,7 +844,12 @@ def _model_fill_body(form_id: str, values: dict[str, str]) -> FormFillIn:
         email=_model_or_pending(values, "email", 120),
         link=link,
     )
-    if form_id == "obra_senadiac":
+    if form_id == "criacao":
+        work = FormWorkIn(
+            title=_model_or_pending(values, "title", 200),
+            description=_model_or_pending(values, "description", 1500),
+        )
+    elif form_id == "obra_senadiac":
         published_raw = _model_text(values, "published", 40).lower()
         if re.search(r"\bn(ão|ao)\b|in[eé]dit", published_raw):
             published = False
@@ -794,7 +869,16 @@ def _model_fill_body(form_id: str, values: dict[str, str]) -> FormFillIn:
         collective_raw = _model_text(values, "collective", 20).lower()
         sign_type_raw = _model_text(values, "sign_type", 60).lower()
         sign_type = next((t for t in ("nominativa", "figurativa", "mista") if t in sign_type_raw), "")
-        products = [p.strip() for p in re.split(r"[;\n]", _model_text(values, "products", 600)) if p.strip()][:7]
+        products = []
+        for item in re.split(r"[;\n]", _model_text(values, "products", 900)):
+            item = item.strip()
+            if not item:
+                continue
+            suggested = "(sugerido)" in item.lower()
+            item = re.sub(r"\s*\(sugerido\)\s*", "", item, flags=re.I).strip()
+            if item:
+                products.append(f"{item} (a confirmar)" if suggested else item)
+        products = products[:5]
         work = FormWorkIn(
             sign_name=_model_or_pending(values, "sign_name", 120),
             sign_type=sign_type,
@@ -874,6 +958,19 @@ async def conversation_form_preview(session_id: str, form_id: str, body: FormMod
     except Exception:
         raise HTTPException(status_code=500, detail="Não foi possível gerar a pré-visualização. Tente novamente.")
     return {"html": html_doc}
+
+
+@app.get("/api/sources/text")
+def source_text(title: str = "") -> dict[str, str]:
+    """Texto dos documentos oficiais de referência, para o popup do chat (sem modelo de preenchimento)."""
+    wanted = title.strip()[:200]
+    parts = [chunk["text"] for chunk in DOC_CHUNKS if chunk["source"] == wanted]
+    if not parts:
+        raise HTTPException(status_code=404, detail="Documento não encontrado.")
+    text = "\n\n".join(parts)
+    text = re.sub(r"\*\*", "", text)
+    text = re.sub(r"^#+\s*", "", text, flags=re.M)
+    return {"title": wanted, "text": text}
 
 
 @app.post("/api/conversations/{session_id}/turns")
@@ -1709,6 +1806,30 @@ FORM_SPECS: dict[str, dict[str, Any]] = {
         "assets": {"software_code", "documentation", "creative_work"},
         "filename": "requerimento_senadiac_obra.docx",
     },
+    "informacao": {
+        "label": "Pedido de Informação (IAPI)",
+        "file": DOC_ROOT / "IAPI" / "originais" / "Informacao_983b62d865.docx",
+        "assets": set(),
+        "filename": "pedido_de_informacao.docx",
+    },
+    "averbamento": {
+        "label": "Pedido de Averbamento ou Alteração (IAPI)",
+        "file": DOC_ROOT / "IAPI" / "originais" / "Pedido_de_Averbamento_3b3b1e97fd.docx",
+        "assets": set(),
+        "filename": "pedido_de_averbamento.docx",
+    },
+    "juncao": {
+        "label": "Pedido de Junção de Documentos (IAPI)",
+        "file": DOC_ROOT / "IAPI" / "originais" / "Juncao_59b8669bb7.docx",
+        "assets": set(),
+        "filename": "pedido_de_juncao.docx",
+    },
+    "criacao": {
+        "label": "Pedido de Criações e Inovações Industriais (IAPI)",
+        "file": None,  # PDF sem campos: gera-se uma cópia de trabalho com os mesmos dados
+        "assets": set(),
+        "filename": "pedido_criacoes_inovacoes.docx",
+    },
 }
 # Índices de parágrafos dos originais (contados por ordem de documento, validados na inspeção).
 _REGISTO_PRODUCT_PARS = [47, 48, 50, 52, 54, 56, 58]
@@ -1716,6 +1837,7 @@ _SENADIAC_PARS = {"title": 44, "date": 45, "publication": 167, "name": 181, "id"
                   "municipality": 195, "province": 196, "phone": 197, "email": 199, "link": (200, 201),
                   "description_header": 258, "description": 259}
 _SENADIAC_GENRE_RANGE = range(48, 165)
+_SENADIAC_PENDING_LABELS = (184, 185, 186, 187, 189, 190, 191, 194, 198)
 
 
 def _par_text(p_el) -> str:
@@ -1863,68 +1985,203 @@ def _form_errors(form_id: str, body: FormFillIn) -> list[str]:
     return errors
 
 
+_PENDING = "a confirmar"
+# Campo sem dado: sequência de pontos, reticências ou sublinhados (também «……/……/……»).
+_DOT_RUN_RE = re.compile(r"[\u2026_.]{5,}(?:\s*(?:[\u2026_.]{3,}|/))*")
+
+
+def _pending_sub(text: str) -> str:
+    """Troca os espaços em branco do modelo por «a confirmar», com o rótulo antes: «CIDADE: a confirmar»."""
+    def repl(m: re.Match) -> str:
+        before = text[:m.start()].rstrip()
+        after = text[m.end():m.end() + 1]
+        tail = " " if after.isalnum() else ""
+        if not before:
+            return _PENDING + tail
+        if before.endswith(":"):
+            return " " + _PENDING + tail
+        return ": " + _PENDING + tail
+    return _DOT_RUN_RE.sub(repl, text)
+
+
+def _finish_docx(doc) -> bytes:
+    """Último passo de qualquer modelo: nada fica em branco sem indicação."""
+    from docx.oxml.ns import qn
+    for p_el in doc.element.body.iter(qn("w:p")):
+        text = _par_text(p_el)
+        if _DOT_RUN_RE.search(text):
+            new = _pending_sub(text)
+            if new != text:
+                _set_par(p_el, new)
+    return _save_docx(doc)
+
+
+def _set_pair(P, label_idx: int, value_idx: int, label: str, value: str) -> None:
+    """Rótulo e valor na mesma linha («NOME: Edlasio Galhardo»); a linha do valor fica vazia."""
+    _set_par(P[label_idx]._p, f"{label}: {value}")
+    _set_par(P[value_idx]._p, "")
+
+
+def _marca_type_marks(text: str, collective: bool | None) -> str:
+    """Só marca a caixa quando o dado é conhecido; sem dado, as duas caixas ficam por marcar."""
+    text = _box(text, "MARCA INDIVIDUAL", collective is False)
+    return _box(text, "MARCA COLECTIVA", collective is True)
+
+
+def _fill_criacao(body: FormFillIn) -> bytes:
+    """O formulário de criações é um PDF sem campos: gera-se uma cópia de trabalho com os mesmos dados."""
+    from docx import Document
+    from docx.shared import Pt
+    req, work = body.requester, body.work
+    doc = Document()
+    doc.styles["Normal"].font.name = "Arial"
+    doc.styles["Normal"].font.size = Pt(10)
+
+    def line(text: str, bold: bool = False) -> None:
+        run = doc.add_paragraph().add_run(text)
+        run.bold = bold
+
+    def val(text: str) -> str:
+        return text.strip() or _PENDING
+
+    line("REPÚBLICA DE ANGOLA", True)
+    line("MINISTÉRIO DA INDÚSTRIA E COMÉRCIO", True)
+    line("INSTITUTO ANGOLANO DA PROPRIEDADE INDUSTRIAL", True)
+    line("PEDIDO DE REGISTO DE CRIAÇÕES E INOVAÇÕES INDUSTRIAIS", True)
+    line("Dados preenchidos a partir da conversa. O formulário original é um PDF sem campos: transcreva estes dados "
+         "para o formulário oficial antes de submeter. Campos sem dado: «a confirmar».")
+    line("")
+    line("1. REQUERENTE", True)
+    line(f"NOME OU DENOMINAÇÃO SOCIAL: {val(req.name)}")
+    line(f"ENDEREÇO: {val(req.address)}")
+    line(f"MUNICÍPIO: {val(req.municipality)}   PROVÍNCIA: {val(req.province)}   PAÍS: Angola")
+    line(f"TELEFONE: {val(req.phone)}   E-MAIL: {val(req.email)}")
+    line(f"MANDATÁRIO: {_PENDING}")
+    line("")
+    line("2. TÍTULO DA CRIAÇÃO", True)
+    line(f"TÍTULO OU DESIGNAÇÃO: {val(work.title)}")
+    line(f"TIPO DE TÍTULO (patente de invenção, modelo de utilidade, modelo industrial ou desenho industrial): {_PENDING}")
+    line("")
+    line("3. DESCRIÇÃO RESUMIDA", True)
+    line(val(work.description))
+    line("")
+    line("4. ASSINATURA DO REQUERENTE", True)
+    line(f"NOME: {val(req.name)}")
+    line(f"ASSINATURA: {val(req.name)}")
+    line(f"LOCAL: {_PENDING}   DATA: {_PENDING}")
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    return buffer.getvalue()
+
+
 def _fill_form(form_id: str, body: FormFillIn, default_description: str) -> bytes:
     from docx import Document
     from docx.oxml.ns import qn
     spec = FORM_SPECS[form_id]
+    if form_id == "criacao":
+        return _fill_criacao(body)
     path = Path(spec["file"])
     if not path.exists():
         raise HTTPException(status_code=500, detail="Modelo oficial não encontrado no servidor.")
     doc = Document(str(path))
     req, work = body.requester, body.work
-    name = req.name.strip()
-    address = req.address.strip()
-    phone = req.phone.strip()
-    email = req.email.strip()
-    municipality = req.municipality.strip()
-    province = req.province.strip()
+    name = req.name.strip() or _PENDING
+    address = req.address.strip() or _PENDING
+    phone = req.phone.strip() or _PENDING
+    email = req.email.strip() or _PENDING
+    municipality = req.municipality.strip() or _PENDING
+    province = req.province.strip() or _PENDING
+    sign = work.sign_name.strip() or _PENDING
+    classe = work.classe.strip() or _PENDING
+    products = [p.strip() for p in work.products if p and p.strip()]
+    P = doc.paragraphs
 
     if form_id == "registo_marca":
-        P = doc.paragraphs
-        sign = work.sign_name.strip()
-        classe = work.classe.strip()
-        _set_par(P[16]._p, name)
+        _set_pair(P, 14, 16, "NOME OU DENOMINAÇÃO SOCIAL", name)
         _set_par(P[17]._p, f"ENDEREÇO: {address}")
-        _set_par(P[18]._p, f"CAIXA POSTAL ………………   LOCALIDADE {municipality}   PAÍS Angola")
-        _set_par(P[19]._p, f"TELEFONE {phone}   EMAIL {email}")
+        _set_par(P[18]._p, f"CAIXA POSTAL: {_PENDING}   LOCALIDADE: {municipality}   PAÍS: Angola")
+        _set_par(P[19]._p, f"TELEFONE: {phone}   EMAIL: {email}")
         _set_par(P[22]._p, _box(_par_text(P[22]._p), "MARCA", True))
-        _set_par(P[36]._p, _box(_box(_par_text(P[36]._p), "MARCA INDIVIDUAL", not work.collective), "MARCA COLECTIVA", work.collective))
-        _set_par(P[38]._p, _box(_box(_par_text(P[38]._p), "NOMINATIVA", work.sign_type == "nominativa"), "FIGURATIVA", work.sign_type == "figurativa"))
+        _set_par(P[36]._p, _marca_type_marks(_par_text(P[36]._p), work.collective))
+        _set_par(P[38]._p, _box(_par_text(P[38]._p), "NOMINATIVA", work.sign_type == "nominativa"))
+        _set_par(P[38]._p, _box(_par_text(P[38]._p), "FIGURATIVA", work.sign_type == "figurativa"))
         _set_par(P[39]._p, _box(_par_text(P[39]._p), "MISTA", work.sign_type == "mista"))
-        products = [p.strip() for p in work.products if p and p.strip()]
-        for n, idx in enumerate(_REGISTO_PRODUCT_PARS):
-            if n < len(products):
-                _set_par(P[idx]._p, f"{n + 1}. {products[n]}")
-        _set_par(P[61]._p, f"CLASSE {classe}")
+        # Exatamente cinco produtos: os que faltam ficam «a confirmar»; as linhas 6 e 7 ficam vazias.
+        five = (products + [_PENDING] * 5)[:5]
+        for n, idx in enumerate(_REGISTO_PRODUCT_PARS[:5]):
+            _set_par(P[idx]._p, f"{n + 1}. {five[n]}")
+        for idx in _REGISTO_PRODUCT_PARS[5:]:
+            _set_par(P[idx]._p, "")
+        _set_par(P[61]._p, f"CLASSE: {classe}")
         _set_par(P[94]._p, f"NOME: {name}")
+        _set_par(P[95]._p, f"ASSINATURA: {name}")
         _add_cell_par(doc.tables[10], f"Sinal a reproduzir: {sign}")
-        return _save_docx(doc)
+        return _finish_docx(doc)
 
     if form_id == "busca_marca":
-        P = doc.paragraphs
-        sign = work.sign_name.strip()
-        classe = work.classe.strip()
-        _set_par(P[16]._p, name)
-        _set_par(P[18]._p, address)
-        _set_par(P[19]._p, f"CAIXA POSTAL ………………   LOCALIDADE {municipality}   PAÍS Angola")
-        _set_par(P[21]._p, f"TELEFONE {phone}   EMAIL {email}")
+        _set_pair(P, 15, 16, "NOME OU DENOMINAÇÃO SOCIAL", name)
+        _set_pair(P, 17, 18, "ENDEREÇO", address)
+        _set_par(P[19]._p, f"CAIXA POSTAL: {_PENDING}   LOCALIDADE: {municipality}   PAÍS: Angola")
+        _set_par(P[21]._p, f"TELEFONE: {phone}   EMAIL: {email}")
         _set_par(P[24]._p, _box(_par_text(P[24]._p), "MARCA", True))
-        _set_par(P[32]._p, _box(_box(_par_text(P[32]._p), "MARCA INDIVIDUAL", not work.collective), "MARCA COLECTIVA", work.collective))
-        _set_par(P[33]._p, _box(_box(_par_text(P[33]._p), "NOMINATIVA", work.sign_type == "nominativa"), "FIGURATIVA", work.sign_type == "figurativa"))
+        _set_par(P[32]._p, _marca_type_marks(_par_text(P[32]._p), work.collective))
+        _set_par(P[33]._p, _box(_par_text(P[33]._p), "NOMINATIVA", work.sign_type == "nominativa"))
+        _set_par(P[33]._p, _box(_par_text(P[33]._p), "FIGURATIVA", work.sign_type == "figurativa"))
         _set_par(P[34]._p, _box(_par_text(P[34]._p), "MISTA", work.sign_type == "mista"))
-        _set_par(P[36]._p, f"CLASSE {classe}")
+        _set_par(P[36]._p, f"CLASSE: {classe}")
         _set_par(P[46]._p, f"NOME: {name}")
+        _set_par(P[48]._p, f"ASSINATURA: {name}")
         _add_cell_par(doc.tables[5], f"Sinal a pesquisar: {sign}")
-        return _save_docx(doc)
+        return _finish_docx(doc)
+
+    if form_id == "informacao":
+        _set_pair(P, 15, 16, "NOME OU DENOMINAÇÃO SOCIAL", name)
+        _set_pair(P, 17, 18, "ENDEREÇO", address)
+        _set_par(P[19]._p, f"CAIXA POSTAL: {_PENDING}   LOCALIDADE: {municipality}   PAÍS: Angola")
+        _set_par(P[20]._p, f"TELEFONE: {phone}   EMAIL: {email}")
+        _set_par(P[23]._p, _box(_par_text(P[23]._p), "MARCA", True))
+        _set_par(P[28]._p, _marca_type_marks(_par_text(P[28]._p), work.collective))
+        _set_par(P[29]._p, _box(_box(_par_text(P[29]._p), "NOMINATIVA", work.sign_type == "nominativa"),
+                                "FIGURATIVA", work.sign_type == "figurativa"))
+        prods_text = "; ".join(products) or _PENDING
+        _set_par(P[33]._p, f"Informação sobre a marca «{sign}», classe {classe}; produtos ou serviços: {prods_text}")
+        for idx in (35, 37, 39, 41):
+            _set_par(P[idx]._p, "")
+        _set_par(P[53]._p, f"NOME: {name}")
+        _set_par(P[54]._p, f"ASSINATURA: {name}")
+        return _finish_docx(doc)
+
+    if form_id == "averbamento":
+        _set_pair(P, 14, 15, "NOME OU DENOMINAÇÃO SOCIAL", name)
+        _set_pair(P, 16, 17, "ENDEREÇO", address)
+        _set_par(P[18]._p, f"CAIXA POSTAL: {_PENDING}   LOCALIDADE: {municipality}   PAÍS: Angola")
+        _set_par(P[19]._p, f"TELEFONE: {phone}   EMAIL: {email}")
+        # Segundo bloco (titular do registo): não consta da conversa.
+        _set_pair(P, 22, 24, "NOME OU DENOMINAÇÃO SOCIAL", _PENDING)
+        _set_pair(P, 25, 26, "ENDEREÇO", _PENDING)
+        _set_par(P[56]._p, f"NOME: {name}")
+        _set_par(P[58]._p, f"ASSINATURA: {name}")
+        return _finish_docx(doc)
+
+    if form_id == "juncao":
+        _set_par(P[13]._p, f"Nº DO PROCESSO: {_PENDING}   DATA DE ENTRADA: {_PENDING}")
+        _set_pair(P, 16, 17, "NOME OU DENOMINAÇÃO SOCIAL", name)
+        _set_pair(P, 18, 19, "ENDEREÇO", address)
+        _set_par(P[20]._p, f"CAIXA POSTAL: {_PENDING}   LOCALIDADE: {municipality}   PAÍS: Angola")
+        _set_par(P[21]._p, f"TELEFONE: {phone}   EMAIL: {email}")
+        _set_par(P[48]._p, f"NOME: {name}")
+        _set_par(P[49]._p, f"ASSINATURA: {name}")
+        return _finish_docx(doc)
 
     # SENADIAC
     allp = list(doc.element.body.iter(qn("w:p")))
     if not _norm_label(_par_text(allp[_SENADIAC_PARS["description_header"]])).startswith("6. DISCRIÇÃO"):
         raise HTTPException(status_code=500, detail="Modelo SENADIAC diferente do esperado.")
-    _set_par(allp[_SENADIAC_PARS["title"]], f"2.1 TÍTULO DA OBRA: {work.title.strip()}")
-    if work.created_date.strip():
-        _set_par(allp[_SENADIAC_PARS["date"]], f"DATA DA CRIAÇÃO: {work.created_date.strip()}")
-    if work.published is not None:
+    _set_par(allp[_SENADIAC_PARS["title"]], f"2.1 TÍTULO DA OBRA: {work.title.strip() or _PENDING}")
+    _set_par(allp[_SENADIAC_PARS["date"]], f"DATA DA CRIAÇÃO: {work.created_date.strip() or _PENDING}")
+    if work.published is None:
+        _set_par(allp[_SENADIAC_PARS["publication"]], f"2.3 A OBRA Intelectual é (     ) Publicada;  (     )Inédita – {_PENDING}")
+    else:
         pub, ined = ("X", "   ") if work.published else ("   ", "X")
         _set_par(allp[_SENADIAC_PARS["publication"]], f"2.3 A OBRA Intelectual é ({pub}) Publicada;  ({ined})Inédita")
     wanted = _norm_label(work.genre)
@@ -1939,13 +2196,17 @@ def _fill_form(form_id: str, body: FormFillIn, default_description: str) -> byte
                 _set_par(mark_p, "X")
             break
     _set_par(allp[_SENADIAC_PARS["name"]], f"NOME: {name}")
-    if req.id_number.strip():
-        _set_par(allp[_SENADIAC_PARS["id"]], f"N.º DE IDENTIDADE: {req.id_number.strip()}")
+    _set_par(allp[_SENADIAC_PARS["id"]], f"N.º DE IDENTIDADE: {req.id_number.strip() or _PENDING}")
     _set_par(allp[_SENADIAC_PARS["address"]], f"ENDEREÇO COMPLETO (n.º casa, avenida, rua, travessa, etc.): {address}")
     _set_par(allp[_SENADIAC_PARS["municipality"]], f"MUNICÍPIO: {municipality}")
     _set_par(allp[_SENADIAC_PARS["province"]], f"PROVINCIA: {province}")
     _set_par(allp[_SENADIAC_PARS["phone"]], f"TELEFONE: {phone}")
     _set_par(allp[_SENADIAC_PARS["email"]], f"E-MAIL/SITE: {email}")
+    # Campos de identificação que a conversa não cobre: rótulo mantido, valor «a confirmar».
+    for idx in _SENADIAC_PENDING_LABELS:
+        label = _par_text(allp[idx]).strip().rstrip(":").strip()
+        if label:
+            _set_par(allp[idx], f"{label}: {_PENDING}")
     for idx in _SENADIAC_PARS["link"]:
         original = _par_text(allp[idx])
         updated = original
@@ -1956,9 +2217,8 @@ def _fill_form(form_id: str, body: FormFillIn, default_description: str) -> byte
         if updated != original:
             _set_par(allp[idx], updated)
     description = (work.description or default_description or "").strip()[:1500]
-    if description:
-        _set_par(allp[_SENADIAC_PARS["description"]], description)
-    return _save_docx(doc)
+    _set_par(allp[_SENADIAC_PARS["description"]], description or _PENDING)
+    return _finish_docx(doc)
 
 
 def _save_docx(doc) -> bytes:
