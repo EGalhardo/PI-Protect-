@@ -1,8 +1,10 @@
-"""Server-side OpenAI Responses API PI Angola assistant.
+"""Server-side PI Angola assistant.
 
-Never put OPENAI_API_KEY in browser code. Set it as a secret environment variable
-on the server. The backend retrieves relevant official document excerpts and sends
-them to the OpenAI Responses API; there is deliberately no rule-based fallback.
+Primary model: Grok (served through the Groq chat-completions API, key in GROQ_API_KEY).
+Fallback: free OpenRouter models (OPENROUTER_API_KEY). The Codex route and the direct
+OpenAI path were removed. Keys are secret environment variables, never browser code.
+The backend retrieves relevant official document excerpts and sends them to the model;
+there is deliberately no rule-based fallback.
 """
 from __future__ import annotations
 
@@ -29,18 +31,20 @@ from starlette.concurrency import run_in_threadpool
 ROOT = Path(__file__).resolve().parent
 APP_FILE = ROOT / "index.html"
 DOC_ROOT = ROOT / "PI_Angola_Formularios"
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-6.2-sol").strip()
-OPENAI_API_URL = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1/responses").strip()
-# Codex is routed through OpenRouter's documented OpenResponses endpoint; its key is
-# separate from OPENAI_API_KEY and is never read by browser-facing code.
+# Grok via Groq (API compatível com chat completions). A chave só existe no servidor.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+GROQ_API_URL = os.getenv("GROQ_API_URL", "https://api.groq.com/openai/v1/chat/completions").strip()
+# OpenRouter: apenas modelos gratuitos, sem Codex. Usado como reserva do Grok.
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
-OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "openai/gpt-5.3-codex").strip()
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free").strip()
 # Segundo modelo gratuito, usado só se o principal atingir o limite ou ficar indisponível.
 OPENROUTER_FALLBACK_MODEL = os.getenv("OPENROUTER_FALLBACK_MODEL", "google/gemma-4-26b-a4b-it:free").strip()
 OPENROUTER_API_URL = os.getenv("OPENROUTER_API_URL", "https://openrouter.ai/api/v1/responses").strip()
 OPENROUTER_HTTP_REFERER = os.getenv("OPENROUTER_HTTP_REFERER", "").strip()
-CODEX_CIRCUIT_SECONDS = max(5, int(os.getenv("CODEX_CIRCUIT_SECONDS", "120")))
+PROVIDER_CIRCUIT_SECONDS = max(5, int(os.getenv("PROVIDER_CIRCUIT_SECONDS", "120")))
+# Limite de tokens por minuto do plano gratuito da Groq (8.000): só o histórico anterior é reduzido.
+GROQ_HISTORY_CHARS = int(os.getenv("GROQ_HISTORY_CHARS", "2000"))
 MAX_MESSAGE_CHARS = int(os.getenv("PI_MAX_MESSAGE_CHARS", "4000"))
 MAX_HISTORY_CHARS = int(os.getenv("PI_MAX_HISTORY_CHARS", "24000"))
 MAX_OUTPUT_TOKENS = int(os.getenv("PI_MAX_OUTPUT_TOKENS", "900"))
@@ -296,7 +300,24 @@ def _circuit_is_open(provider: str, model: str) -> bool:
 
 def _trip_circuit(provider: str, model: str) -> None:
     with _circuit_lock:
-        _circuit_until[(provider, model)] = time.monotonic() + CODEX_CIRCUIT_SECONDS
+        _circuit_until[(provider, model)] = time.monotonic() + PROVIDER_CIRCUIT_SECONDS
+
+
+def _check_provider_status(provider: str, model: str, response: httpx.Response) -> None:
+    if response.status_code == 429:
+        _trip_circuit(provider, model)
+        raise ModelRateLimited(f"{provider}:{model}")
+    if response.status_code in FAILOVER_STATUSES:
+        raise ProviderUnavailable(provider, response.status_code)
+    if response.status_code >= 400:
+        # Never expose the raw upstream response; it may include account/config details.
+        if response.status_code in (401, 403):
+            message = "A autenticação ou autorização do serviço de IA falhou. Confirme a chave guardada no servidor."
+        elif response.status_code == 404:
+            message = "O modelo configurado não está disponível para esta chave. Confirme o identificador e o acesso ao modelo."
+        else:
+            message = f"O serviço de IA devolveu um erro (HTTP {response.status_code}). Tente novamente."
+        raise HTTPException(status_code=502, detail=message)
 
 
 async def _post_responses_api(
@@ -328,20 +349,7 @@ async def _post_responses_api(
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="Não foi possível contactar o serviço de IA. Tente novamente mais tarde.") from exc
 
-    if response.status_code == 429:
-        _trip_circuit(provider, model)
-        raise ModelRateLimited(f"{provider}:{model}")
-    if response.status_code in FAILOVER_STATUSES:
-        raise ProviderUnavailable(provider, response.status_code)
-    if response.status_code >= 400:
-        # Never expose the raw upstream response; it may include account/config details.
-        if response.status_code in (401, 403):
-            message = "A autenticação ou autorização do serviço de IA falhou. Confirme a chave guardada no servidor."
-        elif response.status_code == 404:
-            message = "O modelo configurado não está disponível para esta chave. Confirme o identificador e o acesso ao modelo."
-        else:
-            message = f"O serviço de IA devolveu um erro (HTTP {response.status_code}). Tente novamente."
-        raise HTTPException(status_code=502, detail=message)
+    _check_provider_status(provider, model, response)
     try:
         answer = _extract_output_text(response.json())
     except (ValueError, TypeError, AttributeError) as exc:
@@ -351,16 +359,43 @@ async def _post_responses_api(
     return answer
 
 
-async def _call_openai_responses(input_messages: list[dict[str, str]]) -> str:
-    """Existing direct OpenAI Responses API path, retained as a fallback."""
-    return await _post_responses_api(
-        provider="openai", model=OPENAI_MODEL, api_url=OPENAI_API_URL,
-        api_key=OPENAI_API_KEY, input_messages=input_messages, include_store=True,
-    )
+async def _call_grok(input_messages: list[dict[str, str]], model: str | None = None) -> str:
+    """Grok através da API Groq (chat completions). Sem Codex e sem OpenAI direta."""
+    model = model or GROQ_MODEL
+    if not GROQ_API_KEY:
+        raise ProviderUnavailable("groq", 401)
+    if _circuit_is_open("groq", model):
+        raise ModelRateLimited(f"groq:{model}")
+    # A pergunta atual (com os excertos) segue inteira; do histórico anterior ficam só as mensagens mais recentes.
+    history, current = list(input_messages[:-1]), input_messages[-1:]
+    while history and sum(len(m["content"]) for m in history) > GROQ_HISTORY_CHARS:
+        history.pop(0)
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history + current
+    payload: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": MAX_OUTPUT_TOKENS, "temperature": 0.4}
+    if model.startswith("openai/gpt-oss"):
+        # Modelos de raciocínio: menos tokens internos para caber a resposta curta.
+        payload["reasoning_effort"] = "low"
+    headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(100.0, connect=15.0)) as client:
+            response = await client.post(GROQ_API_URL, headers=headers, json=payload)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="O serviço de IA demorou demasiado a responder. Tente novamente.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Não foi possível contactar o serviço de IA. Tente novamente mais tarde.") from exc
+    _check_provider_status("groq", model, response)
+    try:
+        choices = response.json().get("choices") or []
+        answer = str((choices[0].get("message") or {}).get("content") or "").strip()
+    except (ValueError, TypeError, AttributeError, IndexError) as exc:
+        raise HTTPException(status_code=502, detail="O serviço de IA devolveu uma resposta inválida.") from exc
+    if not answer:
+        raise HTTPException(status_code=502, detail="O serviço de IA não devolveu texto. Tente novamente.")
+    return answer
 
 
-async def _call_codex_responses(input_messages: list[dict[str, str]], model: str | None = None) -> str:
-    """Call the Codex model through OpenRouter's OpenResponses-compatible API."""
+async def _call_openrouter(input_messages: list[dict[str, str]], model: str | None = None) -> str:
+    """Modelos gratuitos via OpenRouter (endpoint Responses compatível)."""
     headers = {"X-OpenRouter-Title": "Protect IP"}
     if OPENROUTER_HTTP_REFERER:
         headers["HTTP-Referer"] = OPENROUTER_HTTP_REFERER
@@ -372,18 +407,24 @@ async def _call_codex_responses(input_messages: list[dict[str, str]], model: str
 
 
 async def _call_assistant(input_messages: list[dict[str, str]]) -> tuple[str, str, str]:
-    """Só modelos gratuitos via OpenRouter: o principal e, se estiver com limite ou indisponível, o alternativo.
-    A OpenAI direta não é usada."""
-    if not OPENROUTER_API_KEY:
+    """Grok (principal) e, se estiver com limite ou indisponível, OpenRouter gratuito como reserva."""
+    routes: list[tuple[str, str]] = []
+    if GROQ_API_KEY:
+        routes.append(("groq", GROQ_MODEL))
+    if OPENROUTER_API_KEY:
+        routes.append(("openrouter", OPENROUTER_MODEL))
+        if OPENROUTER_FALLBACK_MODEL and OPENROUTER_FALLBACK_MODEL != OPENROUTER_MODEL:
+            routes.append(("openrouter", OPENROUTER_FALLBACK_MODEL))
+    if not routes:
         raise HTTPException(status_code=503, detail="Configure uma chave de IA como segredo no servidor.")
-    models = [OPENROUTER_MODEL]
-    if OPENROUTER_FALLBACK_MODEL and OPENROUTER_FALLBACK_MODEL != OPENROUTER_MODEL:
-        models.append(OPENROUTER_FALLBACK_MODEL)
     last_exc: Exception | None = None
-    for model in models:
+    for provider, model in routes:
         try:
-            answer = await _call_codex_responses(input_messages, model)
-            return answer, model, "OpenRouter"
+            if provider == "groq":
+                answer = await _call_grok(input_messages, model)
+            else:
+                answer = await _call_openrouter(input_messages, model)
+            return answer, model, provider
         except (ModelRateLimited, ProviderUnavailable) as exc:
             last_exc = exc
     if isinstance(last_exc, ModelRateLimited):
@@ -417,9 +458,9 @@ def index() -> FileResponse:
 
 @app.get("/api/status")
 def status() -> dict[str, Any]:
-    codex_ready = bool(OPENROUTER_API_KEY)
-    openai_ready = bool(OPENAI_API_KEY)
-    ready = codex_ready or openai_ready
+    groq_ready = bool(GROQ_API_KEY)
+    openrouter_ready = bool(OPENROUTER_API_KEY)
+    ready = groq_ready or openrouter_ready
     # Public endpoint: no model or provider names (they are internal configuration).
     return {
         "ok": True,
@@ -427,8 +468,6 @@ def status() -> dict[str, Any]:
         "provider": "Assistente PI",
         "model": "Assistente PI",
         "providerConfigured": ready,
-        "codexConfigured": codex_ready,
-        "openaiFallbackConfigured": openai_ready,
         "ready": ready,
         "documentSources": len({chunk["source"] for chunk in DOC_CHUNKS}),
         "message": "Assistente configurado no servidor." if ready else "Chave da API por configurar no servidor.",
@@ -546,7 +585,7 @@ def _save_turn(token: str, uid: str, cid: str, question: str, answer: str, sourc
 async def chat(body: ChatRequest, request: Request, response: Response) -> dict[str, Any]:
     token, uid, _ = await run_in_threadpool(_require_user, request, response)
     cid = _check_conversation_id(body.sessionId)
-    if not OPENROUTER_API_KEY and not OPENAI_API_KEY:
+    if not GROQ_API_KEY and not OPENROUTER_API_KEY:
         raise HTTPException(status_code=503, detail="Configure uma chave de IA como segredo no servidor.")
     user_text = body.message.strip()
     matches = retrieve(user_text)
