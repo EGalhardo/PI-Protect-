@@ -701,7 +701,7 @@ html[data-theme="dark"] .filled-examples-cta{background:linear-gradient(135deg,#
 .source-list{display:grid;gap:6px;margin-top:10px}
 .source-chip{display:block;width:100%;padding:2px 0;border:0;background:none;color:#315B91;text-align:left;text-decoration:underline;font:inherit;font-size:11px;line-height:1.45;cursor:pointer}
 .source-chip:focus-visible,#sourceDialog button:focus-visible,#sourceDialog a:focus-visible{outline:2px solid #315B91;outline-offset:2px}
-.source-frame{display:block;width:100%;height:340px;border:1px solid #D8E0EB;border-radius:10px;background:#fff;margin:0 0 12px}
+.source-frame{display:block;width:100%;height:440px;border:1px solid #D8E0EB;border-radius:10px;background:#fff;margin:0 0 12px}
 #sourceDialog [hidden]{display:none!important}
 .source-actions{align-items:center}
 html[data-theme="dark"] .source-chip{color:#A9C8F5}
@@ -1254,6 +1254,7 @@ async function openFormModel(formId){
 document.addEventListener('click',e=>{
   const chip=e.target.closest('.form-model-chip');
   if(chip){openFormModel(chip.dataset.formId);return}
+  if(e.target.closest('#sourceDownload')&&sourceFilled){e.preventDefault();downloadSourceFilled();return}
   if(e.target.closest('#formModelDownload')){downloadFormModel();return}
   if(e.target.id==='formModelDialog'||e.target.closest('#formModelClose'))closeFormModel();
   if(e.target.id==='sourceDialog'||e.target.closest('#sourceClose'))closeSourceModel();
@@ -1320,28 +1321,89 @@ function appendSourceLinks(wrap,sources){
   usable.forEach(source=>{const btn=document.createElement('button');btn.type='button';btn.className='source-chip';btn.textContent=source.title;btn.addEventListener('click',()=>openSourceModel(source));box.appendChild(btn)});
   wrap.querySelector('.bubble').appendChild(box);
 }
-function closeSourceModel(){const d=document.getElementById('sourceDialog');if(d)d.hidden=true}
+const SOURCE_FORM_IDS={registro:'registo_marca',busca:'busca_marca',obras:'obra_senadiac'};
+const formValuesCache=new Map();
+let sourceRequestSeq=0,sourceFilled=null;
+function closeSourceModel(){const d=document.getElementById('sourceDialog');if(d)d.hidden=true;sourceFilled=null;sourceRequestSeq++}
+function userMessageCount(){return document.querySelectorAll('#messages .msg.user').length}
+async function getFormValues(sid,formId){
+  const key=`${sid}|${formId}|${userMessageCount()}`;
+  if(formValuesCache.has(key))return formValuesCache.get(key);
+  const r=await fetch(`/api/conversations/${encodeURIComponent(sid)}/forms/${encodeURIComponent(formId)}`,{credentials:'same-origin'});
+  if(r.status===401){sessionExpired();throw new Error('Sessão expirada.')}
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.detail||'Não foi possível preencher o modelo.');
+  const out={values:Object.fromEntries(data.fields.map(f=>[f.key,f.value||''])),aiUnavailable:!!data.aiUnavailable};
+  formValuesCache.set(key,out);
+  return out;
+}
+function setSourceActions(href,isLocal,official,filled){
+  const open=document.getElementById('sourceOpen'),dl=document.getElementById('sourceDownload'),off=document.getElementById('sourceOfficial');
+  open.hidden=!href;if(href)open.href=href;
+  if(filled){dl.hidden=false;dl.href='#';dl.removeAttribute('download');dl.textContent='Descarregar preenchido (.docx)'}
+  else{dl.hidden=!isLocal;dl.textContent='Descarregar original';if(isLocal){dl.href=href;dl.setAttribute('download',decodeURIComponent(href.split('/').pop()))}}
+  off.hidden=!official;if(official)off.href=official;
+}
+async function downloadSourceFilled(){
+  const st=sourceFilled;if(!st)return;
+  try{
+    const r=await fetch(`/api/conversations/${encodeURIComponent(st.sid)}/forms/${encodeURIComponent(st.formId)}/docx`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({values:st.values})});
+    if(r.status===401)return sessionExpired();
+    if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.detail||'Não foi possível gerar o ficheiro.')}
+    const blob=await r.blob();
+    const m=(r.headers.get('Content-Disposition')||'').match(/filename="([^"]+)"/);
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=m?m[1]:'formulario.docx';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    notify('Ficheiro descarregado. Confirme os dados antes de o submeter.');
+  }catch(e){notify(e.message||'Não foi possível gerar o ficheiro.')}
+}
 function openSourceModel(source){
   const doc=(docs||[]).find(d=>d.original===source.href)||null;
   const href=source.href||'';
   const isLocal=href.startsWith('/docs/');
   const isPdf=/\.pdf(\?|$)/i.test(href);
   const official=source.officialUrl||(doc&&doc.source)||'';
-  const entity=doc?doc.entity:(/SENADIAC/i.test(source.title)?'SENADIAC':'IAPI');
-  document.getElementById('sourceEntity').textContent=entity;
+  const formId=doc?SOURCE_FORM_IDS[doc.previewKey]:undefined;
+  const seq=++sourceRequestSeq;
+  sourceFilled=null;
+  document.getElementById('sourceEntity').textContent=doc?doc.entity:(/SENADIAC/i.test(source.title)?'SENADIAC':'IAPI');
   document.getElementById('sourceTitle').textContent=doc?doc.title:source.title;
-  document.getElementById('sourceMeta').textContent=doc?doc.meta:'Documento oficial consultado pela aplicação.';
+  const meta=document.getElementById('sourceMeta');
+  meta.textContent=doc?doc.meta:'Documento oficial consultado pela aplicação.';
   const frame=document.getElementById('sourceFrame'),note=document.getElementById('sourceNote');
   frame.removeAttribute('src');frame.srcdoc='';frame.hidden=true;note.hidden=true;note.textContent='';
+  setSourceActions(href,isLocal,official,false);
+  document.getElementById('sourceDialog').hidden=false;
+  document.getElementById('sourceClose')?.focus();
+  if(formId){
+    // Formulário que o chat consegue preencher: mostra-o com os dados desta conversa.
+    meta.textContent='Modelo preenchido com os dados desta conversa. Não é submetido nem guardado. Os campos sem dado ficam «a confirmar».';
+    note.textContent='A preencher o modelo com os dados desta conversa…';note.hidden=false;
+    const sid=chatSessionId;
+    (async()=>{
+      try{
+        const {values,aiUnavailable}=await getFormValues(sid,formId);
+        if(seq!==sourceRequestSeq)return;
+        const r=await fetch(`/api/conversations/${encodeURIComponent(sid)}/forms/${encodeURIComponent(formId)}/preview`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({values})});
+        if(r.status===401)return sessionExpired();
+        const data=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(data.detail||'Não foi possível gerar a pré-visualização.');
+        if(seq!==sourceRequestSeq)return;
+        frame.srcdoc=data.html;frame.hidden=false;note.hidden=true;
+        if(aiUnavailable)meta.textContent+=' A IA está temporariamente indisponível: os campos ficam «a confirmar».';
+        sourceFilled={formId,sid,values};
+        setSourceActions(href,isLocal,official,true);
+      }catch(e){
+        if(seq!==sourceRequestSeq)return;
+        frame.srcdoc=formPreviews[doc.previewKey]||'';frame.hidden=!frame.srcdoc;
+        note.textContent=(e.message||'Não foi possível preencher o modelo.')+' Mostra-se o modelo em branco.';note.hidden=false;
+      }
+    })();
+    return;
+  }
   if(doc&&formPreviews[doc.previewKey]){frame.srcdoc=formPreviews[doc.previewKey];frame.hidden=false}
   else if(isLocal&&isPdf){frame.src=href;frame.hidden=false}
   else{note.textContent='Pré-visualização indisponível para este documento. Use «Abrir original» ou a fonte oficial.';note.hidden=false}
-  const open=document.getElementById('sourceOpen'),dl=document.getElementById('sourceDownload'),off=document.getElementById('sourceOfficial');
-  open.hidden=!href;if(href)open.href=href;
-  dl.hidden=!isLocal;if(isLocal){dl.href=href;dl.setAttribute('download',decodeURIComponent(href.split('/').pop()))}
-  off.hidden=!official;if(official)off.href=official;
-  document.getElementById('sourceDialog').hidden=false;
-  document.getElementById('sourceClose')?.focus();
 }
 /* FAQ local (variação 1): respostas fixas por palavras-chave. Não envia nem guarda dados pessoais. */
 const FAQ_IAPI_CONTACT='IAPI: Largo 17 de Setembro, Palácio de Vidro, 4.º andar. Tel.: +244 922 40 49 36. E-mail: iapi1992@iapi.gov.ao.';

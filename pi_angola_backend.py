@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+from html import escape as _html_escape
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -826,6 +827,53 @@ async def conversation_form_docx(session_id: str, form_id: str, body: FormModelD
         raise HTTPException(status_code=500, detail="Não foi possível gerar o formulário. Tente novamente.")
     return Response(content=data, media_type=DOCX_MIME,
                     headers={"Content-Disposition": f'attachment; filename="{spec["filename"]}"', "Cache-Control": "no-store"})
+
+
+def _docx_preview_html(data: bytes) -> str:
+    """Mostra o Word preenchido como HTML (parágrafos e tabelas), sem scripts."""
+    from docx import Document
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+    doc = Document(io.BytesIO(data))
+    chunks: list[str] = []
+    for child in doc.element.body.iterchildren():
+        tag = child.tag.rsplit("}", 1)[-1]
+        if tag == "p":
+            text = Paragraph(child, doc).text.strip()
+            chunks.append(f"<p>{_html_escape(text) or '&nbsp;'}</p>")
+        elif tag == "tbl":
+            rows: list[str] = []
+            for row in Table(child, doc).rows:
+                cells = []
+                for cell in row.cells:
+                    inner = "<br>".join(_html_escape(par.text) for par in cell.paragraphs)
+                    cells.append(f"<td>{inner or '&nbsp;'}</td>")
+                rows.append("<tr>" + "".join(cells) + "</tr>")
+            chunks.append("<table>" + "".join(rows) + "</table>")
+    style = ("body{margin:0;padding:18px;background:#fff;color:#111;font:12px/1.5 Arial,sans-serif}"
+             "p{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:6px 0 10px}"
+             "td{border:1px solid #888;padding:4px 6px;vertical-align:top}")
+    return f'<!doctype html><html lang="pt"><head><meta charset="utf-8"><style>{style}</style></head><body>{"".join(chunks)}</body></html>'
+
+
+@app.post("/api/conversations/{session_id}/forms/{form_id}/preview")
+async def conversation_form_preview(session_id: str, form_id: str, body: FormModelDownloadIn, request: Request, response: Response) -> dict[str, Any]:
+    """Pré-visualização do formulário oficial preenchido com os valores desta conversa. Não é guardado."""
+    token, uid, _ = await run_in_threadpool(_require_user, request, response)
+    cid = _check_conversation_id(session_id)
+    if form_id not in FORM_SPECS or form_id not in FORM_MODEL_FIELDS:
+        raise HTTPException(status_code=404, detail="Formulário não encontrado.")
+    if not await run_in_threadpool(_get_own_conversation, token, uid, cid):
+        raise HTTPException(status_code=404, detail="Conversa não encontrada.")
+    fill = _model_fill_body(form_id, body.values)
+    try:
+        data = await run_in_threadpool(_fill_form, form_id, fill, "")
+        html_doc = _docx_preview_html(data)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=500, detail="Não foi possível gerar a pré-visualização. Tente novamente.")
+    return {"html": html_doc}
 
 
 @app.post("/api/conversations/{session_id}/turns")
