@@ -681,7 +681,11 @@ def _form_model_prompt(form_id: str, user_lines: list[str]) -> str:
         "Cada valor é uma string curta. Se o utilizador não indicou um dado, usa uma string vazia. "
         "Não inventes, não completes com exemplos e não uses outras fontes. "
         "Para collective usa «individual» ou «coletiva»; para published usa «sim» ou «não»; para link usa «autor» ou «cessionário»; "
-        "para products junta os produtos ou serviços com «; ». Não escrevas nada fora do JSON.\n\n"
+        "para products junta os produtos ou serviços com «; ». Não escrevas nada fora do JSON. "
+        "IMPORTANTE: name é a pessoa ou empresa que pede o registo (quem indica o seu nome, morada e contactos); "
+        "sign_name é o nome da marca ou sinal a registar. Nunca troques estes dois campos. "
+        "Exemplo: se o utilizador disser «Sou a Ana Silva» e «quero registar a marca Kwanza», então name = «Ana Silva» e sign_name = «Kwanza». "
+        "Se não houver um nome de pessoa ou empresa, name = string vazia.\n\n"
         "MENSAGENS DO UTILIZADOR:\n" + messages
     )
 
@@ -740,6 +744,81 @@ async def conversation_form_model(session_id: str, form_id: str, request: Reques
     fields = [{"key": key, "label": label, "value": values.get(key, "")} for key, label in spec["fields"]]
     return {"form": form_id, "label": spec["label"], "entity": spec["entity"], "fields": fields, "saved": False,
             "aiUnavailable": ai_unavailable}
+
+
+class FormModelDownloadIn(BaseModel):
+    values: dict[str, str] = Field(default_factory=dict)
+
+
+def _model_text(values: dict[str, str], key: str, limit: int = 300) -> str:
+    return str(values.get(key, "") or "").strip()[:limit]
+
+
+def _model_or_pending(values: dict[str, str], key: str, limit: int = 300) -> str:
+    """Campo sem dado fica «a confirmar», como no ecrã do chat."""
+    return _model_text(values, key, limit) or "a confirmar"
+
+
+def _model_fill_body(form_id: str, values: dict[str, str]) -> FormFillIn:
+    """Converte os valores mostrados no popup no formato do preenchimento oficial."""
+    link_raw = _model_text(values, "link", 40).lower()
+    link = "autor" if "autor" in link_raw else ("cessionario" if "cession" in link_raw else "")
+    requester = FormRequesterIn(
+        name=_model_or_pending(values, "name", 120),
+        address=_model_or_pending(values, "address", 200),
+        municipality=_model_or_pending(values, "municipality", 80),
+        province=_model_or_pending(values, "province", 80),
+        phone=_model_or_pending(values, "phone", 30),
+        email=_model_or_pending(values, "email", 120),
+        link=link,
+    )
+    if form_id == "obra_senadiac":
+        published_raw = _model_text(values, "published", 20).lower()
+        published = True if published_raw == "sim" else (False if published_raw in ("não", "nao") else None)
+        created = _model_text(values, "created_date", 10)
+        work = FormWorkIn(
+            title=_model_or_pending(values, "title", 200),
+            genre=_model_text(values, "genre", 120),
+            published=published,
+            created_date=created if re.fullmatch(r"\d{2}/\d{2}/\d{4}", created) else "",
+            description=_model_text(values, "description", 1500),
+        )
+    else:
+        collective_raw = _model_text(values, "collective", 20).lower()
+        sign_type = _model_text(values, "sign_type", 20).lower()
+        products = [p.strip() for p in re.split(r"[;\n]", _model_text(values, "products", 600)) if p.strip()][:7]
+        work = FormWorkIn(
+            sign_name=_model_or_pending(values, "sign_name", 120),
+            sign_type=sign_type if sign_type in ("nominativa", "figurativa", "mista") else "",
+            collective=True if "colet" in collective_raw else (False if "individ" in collective_raw else None),
+            classe=_model_text(values, "classe", 3),
+            products=products or ["a confirmar"],
+        )
+        if not work.classe:
+            # O campo da classe aceita até 3 caracteres na validação; sem dado, mostra «a confirmar» no Word.
+            work.classe = "a confirmar"
+    return FormFillIn(requester=requester, work=work)
+
+
+@app.post("/api/conversations/{session_id}/forms/{form_id}/docx")
+async def conversation_form_docx(session_id: str, form_id: str, body: FormModelDownloadIn, request: Request, response: Response) -> Response:
+    """Gera o Word oficial com os valores mostrados no popup. Não guarda nada e não submete."""
+    token, uid, _ = await run_in_threadpool(_require_user, request, response)
+    cid = _check_conversation_id(session_id)
+    spec = FORM_SPECS.get(form_id)
+    if not spec or form_id not in FORM_MODEL_FIELDS:
+        raise HTTPException(status_code=404, detail="Formulário não encontrado.")
+    if not await run_in_threadpool(_get_own_conversation, token, uid, cid):
+        raise HTTPException(status_code=404, detail="Conversa não encontrada.")
+    fill = _model_fill_body(form_id, body.values)
+    try:
+        data = await run_in_threadpool(_fill_form, form_id, fill, "")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=500, detail="Não foi possível gerar o formulário. Tente novamente.")
+    return Response(content=data, media_type=DOCX_MIME,
+                    headers={"Content-Disposition": f'attachment; filename="{spec["filename"]}"', "Cache-Control": "no-store"})
 
 
 @app.post("/api/conversations/{session_id}/turns")
@@ -1790,8 +1869,9 @@ def _fill_form(form_id: str, body: FormFillIn, default_description: str) -> byte
     _set_par(allp[_SENADIAC_PARS["title"]], f"2.1 TÍTULO DA OBRA: {work.title.strip()}")
     if work.created_date.strip():
         _set_par(allp[_SENADIAC_PARS["date"]], f"DATA DA CRIAÇÃO: {work.created_date.strip()}")
-    pub, ined = ("X", "   ") if work.published else ("   ", "X")
-    _set_par(allp[_SENADIAC_PARS["publication"]], f"2.3 A OBRA Intelectual é ({pub}) Publicada;  ({ined})Inédita")
+    if work.published is not None:
+        pub, ined = ("X", "   ") if work.published else ("   ", "X")
+        _set_par(allp[_SENADIAC_PARS["publication"]], f"2.3 A OBRA Intelectual é ({pub}) Publicada;  ({ined})Inédita")
     wanted = _norm_label(work.genre)
     for idx in _SENADIAC_GENRE_RANGE:
         if _norm_label(_par_text(allp[idx])) == wanted:
@@ -1816,7 +1896,7 @@ def _fill_form(form_id: str, body: FormFillIn, default_description: str) -> byte
         updated = original
         if req.link == "autor":
             updated = re.sub(r"\(\s*\)(\s*Autor\(a\))", r"(X)\1", updated)
-        else:
+        elif req.link == "cessionario":
             updated = re.sub(r"\(\s*\)(\s*Cession)", r"(X)\1", updated)
         if updated != original:
             _set_par(allp[idx], updated)
