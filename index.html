@@ -698,6 +698,14 @@ html[data-theme="dark"] .filled-examples-cta{background:linear-gradient(135deg,#
 .form-model-foot .form-model-note{margin:0;flex:1 1 180px}
 .form-model-foot .btn{flex:0 0 auto}
 .form-model-foot[hidden]{display:none}
+.source-list{display:grid;gap:6px;margin-top:10px}
+.source-chip{display:block;width:100%;padding:2px 0;border:0;background:none;color:#315B91;text-align:left;text-decoration:underline;font:inherit;font-size:11px;line-height:1.45;cursor:pointer}
+.source-chip:focus-visible,#sourceDialog button:focus-visible,#sourceDialog a:focus-visible{outline:2px solid #315B91;outline-offset:2px}
+.source-frame{display:block;width:100%;height:340px;border:1px solid #D8E0EB;border-radius:10px;background:#fff;margin:0 0 12px}
+#sourceDialog [hidden]{display:none!important}
+.source-actions{align-items:center}
+html[data-theme="dark"] .source-chip{color:#A9C8F5}
+html[data-theme="dark"] .source-frame{border-color:rgba(255,255,255,.22)}
 .form-model-chip{padding:7px 11px;border:1px solid #AFC2DD;border-radius:999px;background:#EAF0F7;color:#142D52;font-size:11px;font-weight:700;cursor:pointer}
 .form-model-chip:hover{background:#DCE6F2}
 .form-model-chip:focus-visible,.form-model-dialog button:focus-visible{outline:2px solid #315B91;outline-offset:2px}
@@ -987,6 +995,7 @@ html[data-theme="dark"] .searchbox input{background:transparent!important;border
 </div>
 <div class="logout-overlay" id="logoutConfirm" hidden><div class="logout-dialog" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle"><h3 id="logoutConfirmTitle">Confirmar LogOut</h3><p>Pretende fazer LogOut da sua conta?</p><div class="logout-actions"><button class="btn btn-secondary" type="button" id="logoutCancel">Cancelar</button><button class="btn btn-primary" type="button" id="logoutConfirmButton">Sim, fazer LogOut</button></div></div></div>
 <div class="logout-overlay" id="formModelDialog" hidden><div class="form-model-dialog" role="dialog" aria-modal="true" aria-labelledby="formModelTitle"><div class="form-model-head"><div><p class="form-model-entity" id="formModelEntity"></p><h3 id="formModelTitle"></h3></div><button type="button" class="icon-button" id="formModelClose" aria-label="Fechar">×</button></div><p class="form-model-banner">Modelo preenchido com os dados desta conversa. Não é submetido nem guardado. Os campos sem dado ficam «a confirmar».</p><div class="form-model-body" id="formModelBody"></div><div class="form-model-foot" id="formModelFoot" hidden><p class="form-model-note" id="formModelMsg" role="status" aria-live="polite"></p><button type="button" class="btn btn-primary" id="formModelDownload">Descarregar Word (.docx)</button></div></div></div>
+<div class="logout-overlay" id="sourceDialog" hidden><div class="form-model-dialog source-dialog" role="dialog" aria-modal="true" aria-labelledby="sourceTitle"><div class="form-model-head"><div><p class="form-model-entity" id="sourceEntity"></p><h3 id="sourceTitle"></h3></div><button type="button" class="icon-button" id="sourceClose" aria-label="Fechar">×</button></div><p class="form-model-banner" id="sourceMeta"></p><iframe class="source-frame" id="sourceFrame" title="Pré-visualização do documento" hidden></iframe><p class="form-model-note" id="sourceNote" hidden></p><div class="form-model-foot source-actions"><a class="btn btn-secondary" id="sourceOpen" target="_blank" rel="noopener">Abrir original</a><a class="btn btn-primary" id="sourceDownload" download>Descarregar original</a><a class="form-source-link" id="sourceOfficial" target="_blank" rel="noopener">Fonte oficial</a></div></div></div>
 <div class="logout-overlay" id="removeConfirm" hidden><div class="logout-dialog" role="dialog" aria-modal="true" aria-labelledby="removeConfirmTitle"><h3 id="removeConfirmTitle">Remover conversa</h3><p>Remover esta conversa e todas as suas mensagens? Esta ação não pode ser desfeita.</p><div class="logout-actions"><button class="btn btn-secondary" type="button" id="removeCancel">Cancelar</button><button class="btn btn-primary" type="button" id="removeConfirmButton">Sim, remover</button></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -1247,8 +1256,9 @@ document.addEventListener('click',e=>{
   if(chip){openFormModel(chip.dataset.formId);return}
   if(e.target.closest('#formModelDownload')){downloadFormModel();return}
   if(e.target.id==='formModelDialog'||e.target.closest('#formModelClose'))closeFormModel();
+  if(e.target.id==='sourceDialog'||e.target.closest('#sourceClose'))closeSourceModel();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFormModel()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeFormModel();closeSourceModel()}});
 function chatPlainText(t){return String(t??'').replace(/\*\*([^*]+?)\*\*/g,'$1').replace(/__([^_]+?)__/g,'$1').replace(/`{3}[a-zA-Z]*\n?/g,'').replace(/`([^`]+)`/g,'$1').replace(/^\s{0,3}#{1,6}\s+/gm,'').replace(/^\s*[*+]\s+/gm,'• ').replace(/\*\*/g,'').replace(/\*([^*\n]+?)\*/g,'$1').replace(/\*/g,'')}
 function chatLoaderHtml(){return '<span class="chat-loader" role="status" aria-live="polite"><span class="chat-spinner" aria-hidden="true"></span><span class="sr-only">A responder…</span></span>'}
 function addMessage(who,text){const wrap=document.createElement('div');wrap.className='msg '+(who==='user'?'user':'');wrap.innerHTML=`${who==='bot'?`<span class="mini-avatar">${ic('spark',13)}</span>`:''}<div class="bubble"></div>`;wrap.querySelector('.bubble').textContent=who==='bot'?chatPlainText(text):text;if(who==='bot')attachFormButtons(wrap,text);document.getElementById('messages').appendChild(wrap);wrap.scrollIntoView({block:'end',behavior:'smooth'});return wrap}
@@ -1301,7 +1311,38 @@ function newConversation(){if(chatBusy)return;chatSessionId=newSessionId();ensur
 function setChatStatus(ready,text){window.piAiReady=!!ready;const label=document.getElementById('chatStatus'),dot=document.getElementById('chatOnlineDot');if(label)label.textContent=text;if(dot){dot.style.background=ready?'#49b876':'#e2a04b';dot.title=ready?'IA disponível':'Configuração da API pendente'}}
 async function checkAiStatus(){try{const r=await fetch('/api/status');if(!r.ok)throw new Error('Serviço indisponível');const s=await r.json();setChatStatus(!!s.ready,s.ready?'Assistente disponível':'Serviço de IA por configurar');return s}catch(e){setChatStatus(false,'Serviço IA indisponível');return null}}
 checkAiStatus();
-function appendSourceLinks(wrap,sources){if(!Array.isArray(sources)||!sources.length)return;const box=document.createElement('div');box.style.cssText='display:grid;gap:6px;margin-top:10px';const title=document.createElement('strong');title.textContent='Documentos de referência';title.style.cssText='font-size:11px';box.appendChild(title);sources.forEach(source=>{if(!source.href)return;const a=document.createElement('a');a.href=source.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title;a.style.cssText='display:block;color:#315B91;text-decoration:underline;font-size:11px;line-height:1.45';box.appendChild(a)});wrap.querySelector('.bubble').appendChild(box)}
+function appendSourceLinks(wrap,sources){
+  if(!Array.isArray(sources))return;
+  const usable=sources.filter(x=>x&&(x.href||x.officialUrl));
+  if(!usable.length)return;
+  const box=document.createElement('div');box.className='source-list';
+  const title=document.createElement('strong');title.textContent='Documentos de referência';title.style.cssText='font-size:11px';box.appendChild(title);
+  usable.forEach(source=>{const btn=document.createElement('button');btn.type='button';btn.className='source-chip';btn.textContent=source.title;btn.addEventListener('click',()=>openSourceModel(source));box.appendChild(btn)});
+  wrap.querySelector('.bubble').appendChild(box);
+}
+function closeSourceModel(){const d=document.getElementById('sourceDialog');if(d)d.hidden=true}
+function openSourceModel(source){
+  const doc=(docs||[]).find(d=>d.original===source.href)||null;
+  const href=source.href||'';
+  const isLocal=href.startsWith('/docs/');
+  const isPdf=/\.pdf(\?|$)/i.test(href);
+  const official=source.officialUrl||(doc&&doc.source)||'';
+  const entity=doc?doc.entity:(/SENADIAC/i.test(source.title)?'SENADIAC':'IAPI');
+  document.getElementById('sourceEntity').textContent=entity;
+  document.getElementById('sourceTitle').textContent=doc?doc.title:source.title;
+  document.getElementById('sourceMeta').textContent=doc?doc.meta:'Documento oficial consultado pela aplicação.';
+  const frame=document.getElementById('sourceFrame'),note=document.getElementById('sourceNote');
+  frame.removeAttribute('src');frame.srcdoc='';frame.hidden=true;note.hidden=true;note.textContent='';
+  if(doc&&formPreviews[doc.previewKey]){frame.srcdoc=formPreviews[doc.previewKey];frame.hidden=false}
+  else if(isLocal&&isPdf){frame.src=href;frame.hidden=false}
+  else{note.textContent='Pré-visualização indisponível para este documento. Use «Abrir original» ou a fonte oficial.';note.hidden=false}
+  const open=document.getElementById('sourceOpen'),dl=document.getElementById('sourceDownload'),off=document.getElementById('sourceOfficial');
+  open.hidden=!href;if(href)open.href=href;
+  dl.hidden=!isLocal;if(isLocal){dl.href=href;dl.setAttribute('download',decodeURIComponent(href.split('/').pop()))}
+  off.hidden=!official;if(official)off.href=official;
+  document.getElementById('sourceDialog').hidden=false;
+  document.getElementById('sourceClose')?.focus();
+}
 /* FAQ local (variação 1): respostas fixas por palavras-chave. Não envia nem guarda dados pessoais. */
 const FAQ_IAPI_CONTACT='IAPI: Largo 17 de Setembro, Palácio de Vidro, 4.º andar. Tel.: +244 922 40 49 36. E-mail: iapi1992@iapi.gov.ao.';
 const FAQ_SEN_CONTACT='SENADIAC: o contacto não consta dos documentos consultados. Consulte a página oficial de publicações: https://mincultur.gov.ao/ao/documentos/senadiac/';
