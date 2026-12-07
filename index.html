@@ -976,6 +976,36 @@ html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
 .guide-note{font-size:12.5px;color:var(--muted);line-height:1.5;border-top:1px dashed var(--line);padding-top:10px;margin:0}
 </style>
 
+<style id="procurar-guia-board">
+.guide-flow{container-type:inline-size}
+.gs-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.gs-item{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted)}
+.gs-item.done,.gs-item.on{color:var(--ink)}
+.gs-n{width:24px;height:24px;border-radius:50%;background:var(--surface-muted);color:var(--ink);display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
+.gs-item.done .gs-n{background:var(--green-soft)}
+.gs-item.on .gs-n{background:var(--primary);color:var(--surface)}
+.gs-sep{color:var(--muted);font-size:16px;margin:0 2px}
+.guide-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.gp{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0;container-type:inline-size}
+.gp-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-muted)}
+.gp-n{width:26px;height:26px;border-radius:8px;background:var(--primary);color:var(--surface);font-size:12px;font-weight:800;display:grid;place-items:center;flex:none}
+.gp-t{font-size:14px;font-weight:800;line-height:1.3}
+.gp-b{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:120px;min-width:0}
+.gp-sub{font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+.gg3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@container (min-width:360px){.gg3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.gp-empty{border:1.5px dashed var(--line);border-radius:12px;padding:16px;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.5}
+.guide-board .guide-card{padding-left:10px;padding-right:10px}
+.guide-board .guide-card .gt{font-size:12.5px;letter-spacing:-.01em;overflow-wrap:anywhere}
+.guide-board .guide-card{min-width:0}
+.guide-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.guide-rule{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.guide-rule .rh{font-size:13.5px;font-weight:800;margin-bottom:4px}
+.guide-rule .rp{font-size:12px;color:var(--muted);line-height:1.45}
+.guide-foot{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
+@container (max-width:939px){.guide-board{grid-template-columns:repeat(2,minmax(0,1fr))}.guide-rules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:639px){.guide-board{grid-template-columns:minmax(0,1fr)}.guide-rules{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body class="auth-gate">
 
@@ -2377,87 +2407,116 @@ const GUIDE_RESULT={
  'Desenhos e modelos industriais':{form:'Criações e Inovações Industriais',entity:'IAPI',model:1},
  'Direito de autor':{form:'Registo de Obras Intelectuais',entity:'SENADIAC',model:6}
 };
-const GUIDE_STEP_LABEL={type:'Tipo',family:'Área',classes:'Classe',group:'Grupo',examples:'Exemplo',questions:'Perguntas',result:'Resultado'};
 const GUIDE_CONTACT='https://gue.gov.ao/portal/marcas-e-patentes-iapi';
-const GUIDE_EMPTY={screen:'type',type:null,family:null,cls:null,group:null,example:null,answers:{},checks:{}};
+const GUIDE_EMPTY={type:null,family:null,cls:null,group:null,example:null,answers:{},checks:{}};
 let guide=JSON.parse(JSON.stringify(GUIDE_EMPTY));
-let guideHistory=[];
-let guideTimer=null;
 
-function guideSnap(){return JSON.parse(JSON.stringify(guide))}
-function guideNext(patch){clearTimeout(guideTimer);guideHistory.push(guideSnap());Object.assign(guide,patch);renderGuide();browseScrollTop(0,0)}
-function guideBackStep(){
- if(!guideHistory.length)return;
- clearTimeout(guideTimer);
- const from=guideSnap();
- guide=guideHistory.pop();
- // mantém em destaque a escolha feita no ecrã de onde se veio
- const keep={type:'type',family:'family',cls:'classes',group:'group',example:'examples'};
- Object.keys(keep).forEach(k=>{if(guide.screen===keep[k])guide[k]=from[k]});
- renderGuide();browseScrollTop(0,0);
-}
-function guideRestart(){clearTimeout(guideTimer);guideHistory=[];guide=JSON.parse(JSON.stringify(GUIDE_EMPTY));renderGuide();browseScrollTop(0,0)}
-function guidePath(){return guide.type==='Marcas'?['type','family','classes','examples','questions','result']:['type','group','examples','result']}
-function guideClass(){return niceClasses.find(c=>Number(c.n)===Number(guide.cls))}
-function guideFamily(){return GUIDE_FAMILIES[guide.family]}
-function guideGroup(){return (typeGroups[guide.type]||[])[guide.group]}
-function guideExampleTitle(){const c=guide.type==='Marcas'?guideClass():guideGroup();return c?c.examples[guide.example]:''}
+const isMarca=()=>guide.type==='Marcas';
+const allAnswered=()=>GUIDE_QUESTIONS.every(q=>guide.answers[q.id]!==undefined);
+const famObj=()=>GUIDE_FAMILIES[guide.family];
+const clsObj=()=>niceClasses.find(c=>Number(c.n)===Number(guide.cls));
+const grpObj=()=>(typeGroups[guide.type]||[])[guide.group];
+const exTitle=()=>{const c=isMarca()?clsObj():grpObj();return c&&guide.example!=null?c.examples[guide.example]:''};
+
 function guideCard(o){
  const cls=['guide-card',o.sel?'sel':'',o.row?'row':'',o.alt?'alt':''].join(' ').replace(/\s+/g,' ').trim();
  const icon=o.icon?`<span class="gi">${ic(o.icon,18)}</span>`:'';
  const sub=o.sub?`<span class="gs">${escapeModelText(o.sub)}</span>`:'';
- const attrs=(o.attrs||'')+(o.pressed!==undefined?` aria-pressed="${o.pressed}"`:'');
- return `<button type="button" class="${cls}" ${attrs}>${icon}<span class="gbody"><span class="gt">${escapeModelText(o.title)}</span>${sub}</span></button>`;
+ return `<button type="button" class="${cls}" ${o.attrs||''}>${icon}<span class="gbody"><span class="gt">${escapeModelText(o.title)}</span>${sub}</span></button>`;
 }
-function guideLink(title,sub,icon){
- return `<a class="guide-card alt row" href="${GUIDE_CONTACT}" target="_blank" rel="noopener">${icon?`<span class="gi">${ic(icon,18)}</span>`:''}<span class="gbody"><span class="gt">${escapeModelText(title)}</span><span class="gs">${escapeModelText(sub)}</span></span></a>`;
+function guideLink(title,sub,icon,row){
+ return `<a class="guide-card alt${row?' row':''}" href="${GUIDE_CONTACT}" target="_blank" rel="noopener">${icon?`<span class="gi">${ic(icon,18)}</span>`:''}<span class="gbody"><span class="gt">${escapeModelText(title)}</span><span class="gs">${escapeModelText(sub)}</span></span></a>`;
 }
-const GUIDE_VIEWS={
- type(){return{title:'O que quer proteger?',sub:'Escolha uma opção. Não é preciso escrever nada.',
-  body:`<div class="guide-grid">${GUIDE_TYPES.map(t=>guideCard({title:t.title,sub:t.desc,icon:t.icon,sel:guide.type===t.key,attrs:`data-act="pick-type" data-key="${escapeModelText(t.key)}"`})).join('')}</div>`+
-  `<div class="guide-list" style="margin-top:4px">${guideLink('Não encontro o meu caso','Abre o guia de contacto','files')}</div>`}},
- family(){return{title:'Marca: em que área está o seu produto?',sub:'Escolha a área mais próxima. As 45 classes de Nice estão agrupadas em 9 áreas.',
-  body:`<div class="guide-grid">${GUIDE_FAMILIES.map((f,i)=>guideCard({title:f.title,sub:`${f.classes.length} classes`,icon:(niceClasses.find(c=>Number(c.n)===f.classes[0])||{}).icon||'tag',sel:guide.family===i,attrs:`data-act="pick-family" data-i="${i}"`})).join('')}</div>`}},
- classes(){const f=guideFamily()||{title:'',classes:[]};
-  return{title:`${f.title}: qual é a classe?`,sub:'',
-  body:`<div class="guide-list">${f.classes.map(n=>{const c=niceClasses.find(x=>Number(x.n)===n);return c?guideCard({title:`Classe ${c.n}`,sub:c.title,sel:Number(guide.cls)===n,attrs:`data-act="pick-class" data-n="${n}"`}):''}).join('')}`+
-  guideCard({alt:true,row:true,title:'Voltar',sub:'Escolher outra área',attrs:'data-act="back"'})+`</div>`}},
- group(){const gs=typeGroups[guide.type]||[];
-  return{title:'Em que grupo se enquadra a sua criação?',sub:'Escolha o grupo mais próximo. Esta organização é orientadora.',
-  body:`<div class="guide-grid">${gs.map((g,i)=>guideCard({title:g.title,sub:g.desc||'',icon:g.icon||'tag',sel:guide.group===i,attrs:`data-act="pick-group" data-i="${i}"`})).join('')}</div>`}},
- examples(){const isM=guide.type==='Marcas';const src=isM?guideClass():guideGroup();const list=(src&&src.examples)||[];
-  const head=isM?`Classe ${src?src.n:''}`:(src?src.title:'');
-  return{title:'Qual destes exemplos se parece com o seu?',sub:`${head} · escolha o exemplo mais próximo`.toUpperCase(),
-  body:`<div class="guide-list">${list.map((x,i)=>guideCard({row:true,sel:guide.example===i,title:x,attrs:`data-act="pick-example" data-i="${i}"`})).join('')}`+
-  guideCard({row:true,alt:true,title:'Nenhum destes',sub:isM?'Volta à lista de classes':'Volta à lista de grupos',attrs:'data-act="back"'})+`</div>`}},
- questions(){
-  return{title:'Três perguntas, só sim ou não',sub:'',
-  body:GUIDE_QUESTIONS.map(q=>`<div class="guide-q"><div class="qt">${escapeModelText(q.q)}</div><div class="guide-opts">${q.opts.map((o,j)=>`<button type="button" data-act="answer" data-q="${q.id}" data-v="${j}" aria-pressed="${guide.answers[q.id]===j}">${escapeModelText(o)}</button>`).join('')}</div></div>`).join('')}},
- result(){const R=GUIDE_RESULT[guide.type];const isM=guide.type==='Marcas';
-  const ctx=isM?`Classe ${guideClass()?.n} · ${guideFamily()?.title||''} · IAPI`:`${guideGroup()?.title||''} · ${R?R.entity:''}`;
-  if(!R){return{title:'Sem formulário nesta aplicação',sub:'Para esta modalidade, ainda não há formulário de pedido na aplicação.',
-   body:`<div class="guide-result"><div class="rl">Próximo passo</div><div class="rt">Guia de contacto (IAPI / GUE)</div><div class="rs">${escapeModelText(`${guideGroup()?.title||''} · ${guideExampleTitle()}`)}</div></div>`+
-   `<div class="guide-list">${guideLink('Abrir o guia de contacto','Confirme os requisitos com a entidade competente','files')}${guideCard({row:true,alt:true,title:'Começar de novo',attrs:'data-act="restart"'})}</div>`+
-   `<p class="guide-note">Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`}}
-  const labels=isM?['Logótipo em ficheiro (se houver)',`Lista de produtos da classe ${guideClass()?.n}`,'Documento de identificação do titular']:['Descrição clara do que foi criado','Provas de autoria, data e uso','Dados de quem é o titular'];
-  const busca=isM&&guide.answers.busca===0?`<p class="guide-note">Antes do registo, faça a busca de anterioridade («Pedido de Exame de Anterioridade», IAPI).</p>`:'';
-  const checks=labels.map((t,i)=>{const on=guide.checks[i]!==undefined?!!guide.checks[i]:i<2;return `<button type="button" class="guide-check" data-act="check" data-i="${i}" aria-pressed="${on}">${escapeModelText(t)}</button>`}).join('');
-  return{title:'Resultado e próximos passos',sub:'',
-  body:`<div class="guide-result"><div class="rl">Formulário sugerido</div><div class="rt">${escapeModelText(R.form)}</div><div class="rs">${escapeModelText(ctx)}</div></div>`+
-  busca+
-  `<div class="guide-list">${guideCard({row:true,sel:true,title:'Abrir formulário com ajuda',sub:'Campos explicados, passo a passo',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})}${guideCard({row:true,title:'Ver modelo com dados fictícios',sub:'Exemplo já preenchido',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})}</div>`+
+const empty=t=>`<div class="gp-empty">${escapeModelText(t)}</div>`;
+const panel=(n,title,body)=>`<section class="gp"><div class="gp-h"><span class="gp-n">${n}</span><span class="gp-t">${escapeModelText(title)}</span></div><div class="gp-b">${body}</div></section>`;
+
+function progresso(){
+ if(!guide.type)return 1;
+ if(isMarca()){if(!guide.family&&guide.family!==0)return 2;if(guide.cls==null)return 3;if(guide.example==null)return 4;if(!allAnswered())return 5;return 6}
+ if(guide.group==null)return 2;if(guide.example==null)return 3;return 4;
+}
+function painel1(){
+ return panel(1,'O que quer proteger?',`<div class="gg3">${GUIDE_TYPES.map(t=>guideCard({title:t.title,sub:t.desc,icon:t.icon,sel:guide.type===t.key,attrs:`data-act="pick-type" data-key="${escapeModelText(t.key)}"`})).join('')}</div>`+
+  guideLink('Não encontro o meu caso','Abre o guia de contacto','files',false));
+}
+function painel2(){
+ const titulo=!guide.type?'Área ou grupo':isMarca()?'Marca: em que área está o seu produto?':'Em que grupo se enquadra a sua criação?';
+ let corpo;
+ if(!guide.type)corpo=empty('Escolha primeiro o tipo de criação.');
+ else if(isMarca())corpo=`<div class="gg3">${GUIDE_FAMILIES.map((f,i)=>guideCard({title:f.title,sub:`${f.classes.length} classes`,icon:(niceClasses.find(c=>Number(c.n)===f.classes[0])||{}).icon||'tag',sel:guide.family===i,attrs:`data-act="pick-family" data-i="${i}"`})).join('')}</div>`;
+ else corpo=`<div class="gg3">${(typeGroups[guide.type]||[]).map((g,i)=>guideCard({title:g.title,sub:g.desc||'',icon:g.icon||'tag',sel:guide.group===i,attrs:`data-act="pick-group" data-i="${i}"`})).join('')}</div>`;
+ if(guide.type)corpo+=guideCard({row:true,alt:true,title:'Voltar',sub:'Escolher outro tipo',attrs:'data-act="back-type"'});
+ return panel(2,titulo,corpo);
+}
+function painel3(){
+ if(!guide.type)return panel(3,'Classe ou exemplo',empty('Escolha primeiro o tipo de criação.'));
+ if(isMarca()){
+  if(guide.family==null)return panel(3,'Classe',empty('Escolha uma área.'));
+  const f=famObj();
+  return panel(3,`${f.title}: qual é a classe?`,
+   f.classes.map(n=>{const c=niceClasses.find(x=>Number(x.n)===n);return c?guideCard({title:`Classe ${c.n}`,sub:c.title,sel:Number(guide.cls)===n,attrs:`data-act="pick-class" data-n="${n}"`}):''}).join('')+
+   guideCard({row:true,alt:true,title:'Voltar',sub:'Escolher outra área',attrs:'data-act="back-family"'}));
+ }
+ if(guide.group==null)return panel(3,'Exemplo',empty('Escolha um grupo.'));
+ const g=grpObj();
+ return panel(3,'Qual destes exemplos se parece com o seu?',
+  g.examples.map((x,i)=>guideCard({row:true,sel:guide.example===i,title:x,attrs:`data-act="pick-example" data-i="${i}"`})).join('')+
+  guideCard({row:true,alt:true,title:'Nenhum destes',sub:'Volta à lista de grupos',attrs:'data-act="back-group"'}));
+}
+function painel4(){
+ if(isMarca()){
+  if(guide.cls==null)return panel(4,'Qual destes exemplos se parece com o seu?',empty('Escolha uma classe.'));
+  const c=clsObj();
+  return panel(4,'Qual destes exemplos se parece com o seu?',
+   `<div class="gp-sub">Classe ${escapeModelText(c.n)} · escolha o exemplo mais próximo</div>`+
+   c.examples.map((x,i)=>guideCard({row:true,sel:guide.example===i,title:x,attrs:`data-act="pick-example" data-i="${i}"`})).join('')+
+   guideCard({row:true,alt:true,title:'Nenhum destes',sub:'Volta à lista de classes',attrs:'data-act="back-class"'}));
+ }
+ if(guide.example==null)return panel(4,'Exemplo escolhido',empty('Escolha um exemplo.'));
+ return panel(4,'Exemplo escolhido',`<div class="guide-result"><div class="rl">Exemplo escolhido</div><div class="rt">${escapeModelText(exTitle())}</div><div class="rs">${escapeModelText(grpObj().title)}</div></div>`);
+}
+function painel5(){
+ if(!guide.type)return panel(5,'Perguntas',empty('Escolha primeiro o tipo de criação.'));
+ if(!isMarca())return panel(5,'Perguntas',guide.example==null?empty('Escolha um exemplo.'):`<p class="guide-note">Esta modalidade não tem perguntas de marca. Siga para o resultado.</p>`);
+ if(guide.example==null)return panel(5,'Três perguntas, só sim ou não',empty('Escolha um exemplo.'));
+ return panel(5,'Três perguntas, só sim ou não',GUIDE_QUESTIONS.map(q=>`<div class="guide-q"><div class="qt">${escapeModelText(q.q)}</div><div class="guide-opts">${q.opts.map((o,j)=>`<button type="button" data-act="answer" data-q="${q.id}" data-v="${j}" aria-pressed="${guide.answers[q.id]===j}">${escapeModelText(o)}</button>`).join('')}</div></div>`).join(''));
+}
+function painel6(){
+ const pronto=isMarca()?allAnswered():guide.example!=null;
+ if(!pronto)return panel(6,'Resultado e próximos passos',empty(isMarca()?'Responda às três perguntas.':'Escolha um exemplo.'));
+ const R=GUIDE_RESULT[guide.type];
+ if(!R)return panel(6,'Resultado e próximos passos',
+  `<div class="guide-result"><div class="rl">Próximo passo</div><div class="rt">Guia de contacto (IAPI / GUE)</div><div class="rs">${escapeModelText(`${grpObj().title} · ${exTitle()}`)}</div></div>`+
+  guideLink('Abrir o guia de contacto','Confirme os requisitos com a entidade competente','files',true)+
+  guideCard({row:true,alt:true,title:'Começar de novo',attrs:'data-act="restart"'}));
+ const ctx=isMarca()?`Classe ${clsObj().n} · ${famObj().title} · IAPI`:`${grpObj().title} · ${R.entity}`;
+ const labels=isMarca()?['Logótipo em ficheiro (se houver)',`Lista de produtos da classe ${clsObj().n}`,'Documento de identificação do titular']:['Descrição clara do que foi criado','Provas de autoria, data e uso','Dados de quem é o titular'];
+ const busca=isMarca()&&guide.answers.busca===0?`<p class="guide-note">Antes do registo, faça a busca de anterioridade («Pedido de Exame de Anterioridade», IAPI).</p>`:'';
+ const checks=labels.map((t,i)=>{const on=guide.checks[i]!==undefined?!!guide.checks[i]:i<2;return `<button type="button" class="guide-check" data-act="check" data-i="${i}" aria-pressed="${on}">${escapeModelText(t)}</button>`}).join('');
+ return panel(6,'Resultado e próximos passos',
+  `<div class="guide-result"><div class="rl">Formulário sugerido</div><div class="rt">${escapeModelText(R.form)}</div><div class="rs">${escapeModelText(ctx)}</div></div>`+busca+
+  guideCard({row:true,sel:true,title:'Abrir formulário com ajuda',sub:'Campos explicados, passo a passo',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})+
+  guideCard({row:true,title:'Ver modelo com dados fictícios',sub:'Exemplo já preenchido',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})+
   `<div class="guide-label">Documentos a preparar (marcar cada um)</div>`+checks+
-  `<p class="guide-note">Sugestão a confirmar no ${R.entity}. A submissão faz-se fora da aplicação. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`}}
-};
+  `<p class="guide-note">Sugestão a confirmar no ${R.entity}. A submissão faz-se fora da aplicação.</p>`);
+}
+
+const PASSOS_MARCA=['Tipo','Área','Classe','Exemplo','Perguntas','Resultado'];
+const PASSOS_OUTROS=['Tipo','Grupo','Exemplo','Resultado'];
+const REGRAS=[
+ ['Só cards','Nenhum campo de texto. Tudo se escolhe com um toque ou clique.'],
+ ['Uma escolha por ecrã','Cada ecrã mostra poucas opções, com o mesmo formato.'],
+ ['Voltar sempre disponível','Cada ecrã tem um card «Voltar» ou «Nenhum destes».'],
+ ['Sem resposta certa','«Não encontro o meu caso» leva a um guia de contacto.']
+];
 
 function renderGuide(){
  const el=document.getElementById('guideFlow');if(!el)return;
- const path=guidePath(),idx=Math.max(0,path.indexOf(guide.screen));
- const steps=guide.screen==='type'?'':path.map((s,i)=>`<span class="${i===idx?'on':i<idx?'done':''}">${i+1}. ${GUIDE_STEP_LABEL[s]}</span>`).join('');
- const back=guideHistory.length?`<button type="button" class="guide-back" data-act="back">${ic('arrowBack',14)} Voltar</button>`:'';
- const restart=guide.screen!=='type'?`<button type="button" class="guide-link" data-act="restart">Recomeçar</button>`:'';
- const v=(GUIDE_VIEWS[guide.screen]||GUIDE_VIEWS.type)();
- el.innerHTML=`<div class="guide-top"><div class="guide-steps" aria-label="Passos">${steps}</div><div class="guide-actions">${back}${restart}</div></div><h2 class="guide-title">${v.title}</h2>${v.sub?`<p class="sub guide-sub">${escapeModelText(v.sub)}</p>`:''}${v.body}`;
+ const passos=isMarca()||!guide.type?PASSOS_MARCA:PASSOS_OUTROS;
+ const atual=progresso();
+ const bar=passos.map((s,i)=>{const n=i+1;const cls=n<atual?'done':n===atual?'on':'';return `<span class="gs-item ${cls}"><span class="gs-n">${n}</span>${s}</span>`+(i<passos.length-1?'<span class="gs-sep" aria-hidden="true">›</span>':'')}).join('');
+ const board=painel1()+painel2()+painel3()+painel4()+painel5()+painel6();
+ el.innerHTML=`<div class="gs-bar" aria-label="Passos">${bar}</div><div class="guide-board">${board}</div><div class="guide-rules">${REGRAS.map(r=>`<div class="guide-rule"><div class="rh">${escapeModelText(r[0])}</div><div class="rp">${escapeModelText(r[1])}</div></div>`).join('')}</div><p class="guide-foot">Outras modalidades (patente, modelo, desenho, direito de autor, nome, recompensa, indicação geográfica e segredo): o painel 2 mostra os grupos e o painel 3 os exemplos, sem campos de texto. O painel 6 mostra o formulário sugerido quando existe, ou o guia de contacto. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`;
 }
 
 function guideShowModel(index){
@@ -2476,23 +2535,27 @@ function setDiscoverMode(mode){
 document.querySelector('.mode-switch')?.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setDiscoverMode(b.dataset.mode)});
 document.getElementById('guideFlow')?.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el)return;
- switch(el.dataset.act){
-  case 'back':return guideBackStep();
-  case 'restart':return guideRestart();
-  case 'pick-type':return guideNext({type:el.dataset.key,family:null,cls:null,group:null,example:null,answers:{},checks:{},screen:el.dataset.key==='Marcas'?'family':'group'});
-  case 'pick-family':return guideNext({family:Number(el.dataset.i),cls:null,screen:'classes'});
-  case 'pick-class':return guideNext({cls:Number(el.dataset.n),example:null,screen:'examples'});
-  case 'pick-group':return guideNext({group:Number(el.dataset.i),example:null,screen:'examples'});
-  case 'pick-example':return guideNext({example:Number(el.dataset.i),answers:{},screen:guide.type==='Marcas'?'questions':'result'});
-  case 'answer':{
-   guide.answers[el.dataset.q]=Number(el.dataset.v);renderGuide();
-   // ao responder às três perguntas, avança sozinho para o resultado (sem botão)
-   if(GUIDE_QUESTIONS.every(q=>guide.answers[q.id]!==undefined)){clearTimeout(guideTimer);guideTimer=setTimeout(()=>{if(guide.screen==='questions')guideNext({screen:'result'})},350)}
-   return;}
-  case 'check':{const i=el.dataset.i;const cur=guide.checks[i]!==undefined?!!guide.checks[i]:Number(i)<2;guide.checks[i]=!cur;return renderGuide()}
+ const a=el.dataset.act;
+ const limpaAnswers={answers:{},checks:{}};
+ switch(a){
+  case 'pick-type':guide={...GUIDE_EMPTY,type:el.dataset.key};break;
+  case 'back-type':guide={...GUIDE_EMPTY};break;
+  case 'pick-family':guide={...guide,...limpaAnswers,family:Number(el.dataset.i),cls:null,example:null};break;
+  case 'back-family':guide={...guide,...limpaAnswers,family:null,cls:null,example:null};break;
+  case 'pick-class':guide={...guide,...limpaAnswers,cls:Number(el.dataset.n),example:null};break;
+  case 'back-class':guide={...guide,...limpaAnswers,cls:null,example:null};break;
+  case 'pick-group':guide={...guide,...limpaAnswers,group:Number(el.dataset.i),example:null};break;
+  case 'back-group':guide={...guide,...limpaAnswers,group:null,example:null};break;
+  case 'pick-example':guide={...guide,answers:{},example:Number(el.dataset.i)};break;
+  case 'answer':guide.answers[el.dataset.q]=Number(el.dataset.v);break;
+  case 'check':{const i=el.dataset.i;const cur=guide.checks[i]!==undefined?!!guide.checks[i]:Number(i)<2;guide.checks[i]=!cur;break}
+  case 'restart':guide={...GUIDE_EMPTY};break;
   case 'model':return guideShowModel(Number(el.dataset.i));
+  default:return;
  }
+ renderGuide();
 });
+renderGuide();
 })();
 </script>
 
