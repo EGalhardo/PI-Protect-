@@ -1005,6 +1005,9 @@ html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
 .guide-foot{margin-top:-2px}
 .mode-switch{margin:0 0 18px}
 .guide-board > .gp:only-child{grid-column:1 / -1}
+.guide-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.guide-nav .btn:disabled{opacity:.45;cursor:not-allowed}
+.guide-nav-pos{font-size:12px;color:var(--muted);font-weight:700;text-align:center}
 .guide-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .guide-rule{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .guide-rule .rh{font-size:13.5px;font-weight:800;margin-bottom:4px}
@@ -2528,11 +2531,11 @@ function renderGuide(){
  const el=document.getElementById('guideFlow');if(!el)return;
  const passos=isMarca()||!guide.type?PASSOS_MARCA:PASSOS_OUTROS;
  const atual=progresso();
- const bar=passos.map((s,i)=>{const n=i+1;const cls=n<atual?'done':n===atual?'on':'';return `<span class="gs-item ${cls}"><span class="gs-n">${n}</span>${s}</span>`+(i<passos.length-1?'<span class="gs-sep" aria-hidden="true">›</span>':'')}).join('');
+ const vista=Math.min(guide.view||atual,atual);const bar=passos.map((s,i)=>{const n=i+1;const cls=n===vista?'on':n<atual?'done':'';return `<span class="gs-item ${cls}"><span class="gs-n">${n}</span>${s}</span>`+(i<passos.length-1?'<span class="gs-sep" aria-hidden="true">›</span>':'')}).join('');
  const paineisGuia=[painel1(),painel2(),painel3(),painel4(),painel5(),painel6()];
-// Só aparecem os painéis já alcançados: um painel que ainda é só um placeholder («Escolha…») fica escondido até o utilizador avançar.
- const board=paineisGuia.filter(h=>!h.includes('<div class="gp-b"><div class="gp-empty">')).join('');
- el.innerHTML=`<div class="gs-bar" aria-label="Passos">${bar}</div><div class="guide-board">${board}</div><div class="guide-rules">${REGRAS.map(r=>`<div class="guide-rule"><div class="rh">${escapeModelText(r[0])}</div><div class="rp">${escapeModelText(r[1])}</div></div>`).join('')}</div><p class="guide-foot">Outras modalidades (patente, modelo, desenho, direito de autor, nome, recompensa, indicação geográfica e segredo): o painel 2 mostra os grupos e o painel 3 os exemplos, sem campos de texto. O painel 6 mostra o formulário sugerido quando existe, ou o guia de contacto. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`;
+// Um passo de cada vez: mostra só o painel da etapa visível.
+ const board=paineisGuia[vista-1]||'';const total=passos.length;const navAnt=vista>1;const navSeg=vista<atual;
+ el.innerHTML=`<div class="gs-bar" aria-label="Passos">${bar}</div><div class="guide-board">${board}</div><nav class="guide-nav" aria-label="Navegação entre etapas"><button type="button" class="btn btn-secondary" data-act="nav-back" ${navAnt?'':'disabled'}>← Voltar</button><span class="guide-nav-pos">Passo ${vista} de ${total}</span><button type="button" class="btn btn-primary" data-act="nav-next" ${navSeg?'':'disabled'}>Avançar →</button></nav><div class="guide-rules">${REGRAS.map(r=>`<div class="guide-rule"><div class="rh">${escapeModelText(r[0])}</div><div class="rp">${escapeModelText(r[1])}</div></div>`).join('')}</div><p class="guide-foot">Outras modalidades (patente, modelo, desenho, direito de autor, nome, recompensa, indicação geográfica e segredo): o painel 2 mostra os grupos e o painel 3 os exemplos, sem campos de texto. O painel 6 mostra o formulário sugerido quando existe, ou o guia de contacto. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`;
 }
 
 function guideShowModel(index){
@@ -2553,6 +2556,9 @@ setDiscoverMode('guide');
 document.getElementById('guideFlow')?.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el)return;
  const a=el.dataset.act;
+ if(a==='nav-back'){guide.view=Math.max(1,(guide.view||progresso())-1);renderGuide();return}
+ if(a==='nav-next'){const at=progresso();const nx=(guide.view||at)+1;guide.view=nx>=at?null:nx;renderGuide();return}
+ guide.view=null;
  const limpaAnswers={answers:{},checks:{}};
  switch(a){
   case 'pick-type':guide={...GUIDE_EMPTY,type:el.dataset.key};break;
