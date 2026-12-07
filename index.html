@@ -998,8 +998,14 @@ html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
 .guide-board .guide-card{padding-left:10px;padding-right:10px}
 .guide-board .guide-card .gt{font-size:12.5px;letter-spacing:-.01em;overflow-wrap:anywhere}
 .guide-board .guide-card{min-width:0}
+/* Harmonia: mesmo espaçamento entre cabeçalho, tabuleiro, regras e nota. */
+.guide-flow{gap:16px}
+.guide-board{gap:16px}
+.guide-rules{gap:16px}
+.guide-foot{margin-top:-2px}
+.mode-switch{margin:0 0 18px}
 .guide-board > .gp:only-child{grid-column:1 / -1}
-.guide-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.guide-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .guide-rule{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .guide-rule .rh{font-size:13.5px;font-weight:800;margin-bottom:4px}
 .guide-rule .rp{font-size:12px;color:var(--muted);line-height:1.45}
@@ -1129,8 +1135,7 @@ html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
     <section class="page" id="page-discover">
       <div class="page-head"><div><div class="eyebrow">Explore possibilidades</div><h1>Procurar protecção</h1><p class="sub">Explore as modalidades de PI e descubra produtos e serviços que podem ser relevantes para a sua criação.</p></div></div>
       <div class="mode-switch" role="group" aria-label="Modo de procura">
-        <button type="button" data-mode="explore" aria-pressed="true">Explorar tudo</button>
-        <button type="button" data-mode="guide" aria-pressed="false">Guia por cards</button>
+        <button type="button" data-mode="guide" aria-pressed="true">Guia por cards</button>
       </div>
       <div class="search-panel"><form class="searchbox" id="searchForm"><span id="searchIcon"></span><input id="searchInput" placeholder="Pesquisar classes, produtos ou serviços…" aria-label="Pesquisar classes, produtos ou serviços"><button class="btn btn-primary" type="submit"><span id="searchBtnIcon"></span> Pesquisar</button></form><div class="chips" id="searchChips"><button class="chip active" data-filter="all">Todos</button><button class="chip" data-filter="Marcas">Marcas</button><button class="chip" data-filter="Patentes">Patentes</button><button class="chip" data-filter="Modelos de utilidade">Modelos de utilidade</button><button class="chip" data-filter="Desenhos e modelos industriais">Desenhos industriais</button><button class="chip" data-filter="Direito de autor">Direito de autor e conexos</button><button class="chip" data-filter="Nomes e insígnias de estabelecimento">Nomes e insígnias</button><button class="chip" data-filter="Recompensas">Recompensas</button><button class="chip" data-filter="Indicações geográficas">Indicações geográficas</button><button class="chip" data-filter="Segredos comerciais">Segredos comerciais</button></div></div>
       <button class="browse-back" id="browseBack" style="display:none" onclick="browseBack()"></button><div class="section-row" id="browseHeader"><div><h2 id="browseTitle">Todos os grupos e subgrupos</h2><p class="sub" id="browseSubtitle" style="margin:5px 0 0">Explore os conteúdos organizados por modalidade de Propriedade Intelectual.</p></div><span class="status green" id="browseCount"><i class="status-dot"></i> A carregar</span></div><div class="browse-grid" id="assetGrid"></div><div class="empty-hint hl-navy hl-note" id="searchHint">Nota jurídica: a Classificação de Nice organiza produtos nas classes 1–34 e serviços nas classes 35–45, exclusivamente para especificar pedidos de marca. Não é uma taxonomia geral de PI. Os grupos e exemplos das outras modalidades são orientadores. Consulte a <a href="https://nclpub.wipo.int/enfr/pdf-download.pdf?lang=en&amp;tab=class_headings&amp;dateInForce=20260101" target="_blank" rel="noreferrer">Classificação de Nice 2026 da OMPI</a> e a informação do <a href="https://gue.gov.ao/portal/marcas-e-patentes-iapi" target="_blank" rel="noreferrer">IAPI / GUE</a>.</div>
@@ -2544,6 +2549,7 @@ function setDiscoverMode(mode){
  if(on)renderGuide();
 }
 document.querySelector('.mode-switch')?.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setDiscoverMode(b.dataset.mode)});
+setDiscoverMode('guide');
 document.getElementById('guideFlow')?.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el)return;
  const a=el.dataset.act;
