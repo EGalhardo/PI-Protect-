@@ -862,6 +862,57 @@ html[data-theme="dark"] .browse-arrow{background:#1A3562!important;color:#A9C8F5
 html[data-theme="dark"] .doc-file{background:#1A3562!important;color:#A9C8F5!important;border:1px solid rgba(255,255,255,.22)}
 html[data-theme="dark"] .searchbox input{background:transparent!important;border:0!important;color:#E7EEF8!important}
 </style>
+<style id="videos-layout">
+/* Vídeos tutoriais: layout dos cartões (sem vídeos ainda). */
+.video-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:22px}
+.tut-card{position:relative;background:#fff;border:1px solid #D8E0EB;border-radius:18px;padding:16px;display:flex;flex-direction:column}
+.tut-dur{align-self:flex-end;display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#42516A;background:#F3F6FA;border:1px solid #D8E0EB;border-radius:999px;padding:4px 10px;margin-bottom:-8px;position:relative;z-index:1}
+.tut-thumb{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#0B1F46 0%,#1A3562 55%,#2F5B93 100%)}
+.tut-pattern{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.12) 1px,transparent 1px);background-size:14px 14px}
+.tut-mark{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:90%;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;text-align:center}
+.tut-mark b{font-size:13px;font-weight:800;line-height:1.2}
+.tut-mark small{font-size:9px;letter-spacing:.2em;color:#C9D9F0}
+.tut-label,.tut-status{position:absolute;bottom:10px;font-size:10px;font-weight:700;padding:5px 9px;border-radius:8px}
+.tut-label{left:10px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+.tut-status{right:10px;color:#F2C477;background:rgba(11,31,70,.85);border:1px solid rgba(255,255,255,.2)}
+.tut-card h3{font-size:15px;font-weight:800;margin:14px 0 6px;line-height:1.3;color:#0B1F46}
+.tut-card .sub{margin:0 0 14px;flex:1;font-size:13px;line-height:1.5;color:#42516A}
+.tut-hr{border-top:1px solid #E8EDF4;margin:0 0 14px}
+.tut-cta{width:100%;border:1px solid #0B1F46;background:#0B1F46;color:#fff;border-radius:12px;padding:11px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:center;align-items:center;gap:8px;cursor:pointer}
+.tut-cta:before{content:"";border-style:solid;border-width:5px 0 5px 8px;border-color:transparent transparent transparent #fff}
+.tut-cta:focus-visible,.tut-x:focus-visible,.tut-play:focus-visible,.tut-close:focus-visible{outline:3px solid #315B91;outline-offset:2px}
+html[data-theme="dark"] .tut-card{background:#142D52;border-color:rgba(255,255,255,.22)}
+html[data-theme="dark"] .tut-dur{background:#1A3562;border-color:rgba(255,255,255,.22);color:#E7EEF8}
+html[data-theme="dark"] .tut-card h3{color:#FFFFFF}
+html[data-theme="dark"] .tut-card .sub{color:#C3CEDD!important}
+html[data-theme="dark"] .tut-hr{border-color:rgba(255,255,255,.22)}
+html[data-theme="dark"] .tut-cta{background:#1E4C8A;border-color:rgba(255,255,255,.35)}
+.tut-overlay{position:fixed;inset:0;z-index:1100;background:rgba(5,12,26,.72);display:flex;align-items:center;justify-content:center;padding:20px}
+.tut-overlay[hidden]{display:none!important}
+.tut-modal{width:min(1000px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#0E1A2E;border:1px solid rgba(255,255,255,.14);border-radius:20px;color:#E7EEF8}
+.tut-head{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.1)}
+.tut-ico{width:46px;height:46px;border-radius:14px;background:#0B1F46;border:1px solid rgba(255,255,255,.2);display:grid;place-items:center;flex:none}
+.tut-headtext{flex:1;min-width:0}
+.tut-headtext strong{display:block;font-size:15px;font-weight:800;color:#fff}
+.tut-headtext span{display:block;font-size:12px;color:#C3CEDD;margin-top:3px}
+.tut-x{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;cursor:pointer;flex:none}
+.tut-screen{position:relative;background:#000;aspect-ratio:16/9;min-height:200px}
+.tut-placeholder{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:min(460px,90%);text-align:center}
+.tut-placeholder strong{display:block;font-size:16px;margin-bottom:6px;color:#fff}
+.tut-placeholder p{margin:0;font-size:13px;color:#C3CEDD;line-height:1.5}
+.tut-bigplay{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:50%;background:#E7EEF8;border:0;cursor:pointer}
+.tut-bigplay:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-30%,-50%);border-style:solid;border-width:16px 0 16px 26px;border-color:transparent transparent transparent #0B1F46}
+.tut-ctrl{display:flex;align-items:center;gap:12px;padding:12px 18px;background:#0B1424;border-top:1px solid rgba(255,255,255,.1);flex-wrap:wrap}
+.tut-time{font-size:12px;color:#C3CEDD;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tut-bar{flex:1;min-width:120px;height:6px;border-radius:6px;background:#26354F}
+.tut-play{background:#fff;color:#0B1F46;border:0;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tut-play:before{content:"";border-style:solid;border-width:5px 0 5px 8px;border-color:transparent transparent transparent #0B1F46}
+.tut-ib{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#E7EEF8;display:grid;place-items:center;cursor:pointer}
+.tut-ib:disabled{opacity:.5;cursor:not-allowed}
+.tut-brand{font-size:12px;font-weight:700;color:#E7EEF8;margin-left:auto}
+.tut-close{background:#fff;color:#0B1F46;border:0;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
+@media(max-width:700px){.video-grid{grid-template-columns:1fr}.tut-brand{display:none}.tut-bigplay{width:64px;height:64px}}
+</style>
 </head>
 <body class="auth-gate">
 
@@ -970,7 +1021,7 @@ html[data-theme="dark"] .searchbox input{background:transparent!important;border
     </section>
     <section class="page" id="page-videos">
       <div class="page-head"><div><div class="eyebrow">Aprender a usar a aplicação</div><h1>Vídeos tutoriais</h1><p class="sub">Vídeos curtos para usar o assistente, consultar formulários e gerir a sua conta.</p></div></div>
-      <div class="card video-list" id="videoList"></div>
+      <div class="video-grid" id="videoList" aria-label="Vídeos tutoriais"></div>
       <button class="btn btn-secondary" type="button" onclick="go('home')" style="margin-top:14px">Voltar ao início</button>
     </section>
     <section class="page" id="page-discover">
@@ -1031,6 +1082,32 @@ html[data-theme="dark"] .searchbox input{background:transparent!important;border
     </section>
   </div>
 </main>
+<div class="tut-overlay" id="tutOverlay" hidden>
+  <div class="tut-modal" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="tut-head">
+      <div class="tut-ico" aria-hidden="true"><svg width="24" height="26" viewBox="0 0 42 48" fill="none" stroke="#E7EEF8" stroke-width="3"><path d="M21 3 L39 9 V23 C39 35 30 42 21 46 C12 42 3 35 3 23 V9 Z"/><circle cx="21" cy="20" r="6"/><path d="M18 27h6"/></svg></div>
+      <div class="tut-headtext"><strong id="tutTitle"></strong><span id="tutSub"></span></div>
+      <button class="tut-x" type="button" id="tutCloseX" aria-label="Fechar vídeo" onclick="closeTutorial()">×</button>
+    </div>
+    <div class="tut-screen">
+      <div class="tut-placeholder">
+        <strong>Vídeo em produção</strong>
+        <p>Este tutorial ainda não foi gravado. Quando for publicado, o vídeo aparece aqui.</p>
+      </div>
+      <button class="tut-bigplay" type="button" aria-label="Reproduzir" onclick="tutPlay()"></button>
+    </div>
+    <div class="tut-ctrl">
+      <button class="tut-play" type="button" onclick="tutPlay()">Reproduzir</button>
+      <button class="tut-ib" type="button" aria-label="Recomeçar" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <span class="tut-time" id="tutTime">00:00 / 00:00</span>
+      <div class="tut-bar" aria-hidden="true"></div>
+      <button class="tut-ib" type="button" aria-label="Som" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+      <span class="tut-brand">PI Protect</span>
+      <button class="tut-ib" type="button" aria-label="Ecrã inteiro" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+      <button class="tut-close" type="button" onclick="closeTutorial()">Fechar vídeo</button>
+    </div>
+  </div>
+</div>
 <nav class="mobile-menu" id="mobileNav"></nav>
 </div>
 <div class="filled-model-overlay" id="filledFormExamplesModal" hidden aria-hidden="true">
@@ -1061,16 +1138,43 @@ let savedTheme='light';try{savedTheme=localStorage.getItem('protectIpTheme')==='
 applyTheme(savedTheme);
 themeToggle?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(next);try{localStorage.setItem('protectIpTheme',next)}catch(e){}});
 // Vídeos tutoriais: a lista fica vazia até haver vídeos publicados (TUTORIAL_VIDEOS: {title, summary, url}).
-const TUTORIAL_VIDEOS=[];
+const TUTORIAL_VIDEOS=[{id:"registo",mark:"Registo de Marca",source:"IAPI",title:"Pedido de Registo de Marca",summary:"Preenchimento do requerimento de registo de marca: requerente, sinal, classe e lista de produtos ou servi\u00e7os.",duration:"\u2248 3:00",label:"Tutorial #1",status:"Em produção"},{id:"busca",mark:"Exame de Anterioridade",source:"IAPI",title:"Pedido de Exame de Anterioridade de Busca",summary:"Como pedir a busca de anterioridade antes do registo, com os dados do sinal e do requerente.",duration:"\u2248 2:00",label:"Tutorial #2",status:"Em produção"},{id:"informacao",mark:"Pedido de Informa\u00e7\u00e3o",source:"IAPI",title:"Pedido de Informa\u00e7\u00e3o",summary:"Preenchimento do pedido de informa\u00e7\u00e3o sobre um processo, com o n\u00famero do processo e os dados do requerente.",duration:"\u2248 1:30",label:"Tutorial #3",status:"Em produção"},{id:"averbamento",mark:"Averbamento",source:"IAPI",title:"Pedido de Averbamento ou Altera\u00e7\u00e3o",summary:"Como pedir a altera\u00e7\u00e3o de dados de um registo existente: titular, morada ou representante.",duration:"\u2248 2:00",label:"Tutorial #4",status:"Em produção"},{id:"juncao",mark:"Jun\u00e7\u00e3o de Documentos",source:"IAPI",title:"Pedido de Jun\u00e7\u00e3o de Documentos",summary:"Como anexar documentos a um processo j\u00e1 aberto, com o n\u00famero do processo e a lista dos documentos juntos.",duration:"\u2248 1:30",label:"Tutorial #5",status:"Em produção"},{id:"obras",mark:"Obras Intelectuais",source:"SENADIAC",title:"Requerimento de Registo de Obras Intelectuais",summary:"Preenchimento do requerimento SENADIAC para o registo de obras liter\u00e1rias, art\u00edsticas e cient\u00edficas.",duration:"\u2248 2:30",label:"Tutorial #6",status:"Em produção"},{id:"criacao",mark:"Cria\u00e7\u00e3o de Obra",source:"PDF",title:"Cria\u00e7\u00e3o de Obra (formul\u00e1rio PDF)",summary:"Como preencher o formul\u00e1rio PDF de cria\u00e7\u00e3o de obra. O PDF n\u00e3o tem campos, por isso o v\u00eddeo mostra a escrita \u00e0 m\u00e3o no modelo.",duration:"\u2248 2:00",label:"Tutorial #7",status:"Em produção"}];
+const TUT_CLOCK='<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="M6 3v3l2 1"/></svg>';
+const TUT_SHIELD='<svg width="34" height="38" viewBox="0 0 42 48" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M21 3 L39 9 V23 C39 35 30 42 21 46 C12 42 3 35 3 23 V9 Z"/><circle cx="21" cy="20" r="6"/><path d="M18 27h6"/></svg>';
+let tutTrigger=null;
 function renderTutorialVideos(){
   const box=document.getElementById('videoList');if(!box)return;
   if(!TUTORIAL_VIDEOS.length){box.innerHTML='<div class="empty-hint">Ainda não há vídeos publicados. Os tutoriais aparecem aqui assim que forem adicionados.</div>';return}
-  box.innerHTML=TUTORIAL_VIDEOS.map(v=>{
-    const yt=/youtu\.be\/([\w-]{11})|[?&]v=([\w-]{11})/.exec(v.url||'');const vid=yt?(yt[1]||yt[2]):'';
-    const media=vid?`<iframe class="video-frame" src="https://www.youtube-nocookie.com/embed/${vid}" title="${escapeModelText(v.title)}" loading="lazy" allowfullscreen></iframe>`:`<a class="btn btn-secondary" href="${escapeModelText(v.url)}" target="_blank" rel="noopener">Abrir vídeo</a>`;
-    return `<article class="video-item"><h3>${escapeModelText(v.title)}</h3><p class="sub">${escapeModelText(v.summary||'')}</p>${media}</article>`;
-  }).join('');
+  box.innerHTML=TUTORIAL_VIDEOS.map(v=>`<article class="tut-card">
+    <span class="tut-dur">${TUT_CLOCK}${escapeModelText(v.duration)}</span>
+    <div class="tut-thumb" aria-hidden="true"><div class="tut-pattern"></div>
+      <div class="tut-mark">${TUT_SHIELD}<b>${escapeModelText(v.mark)}</b><small>${escapeModelText(v.source)}</small></div>
+      <span class="tut-label">${escapeModelText(v.label)}</span><span class="tut-status">${escapeModelText(v.status)}</span></div>
+    <h3>${escapeModelText(v.title)}</h3>
+    <p class="sub">${escapeModelText(v.summary)}</p>
+    <div class="tut-hr"></div>
+    <button class="tut-cta" type="button" onclick="openTutorial('${v.id}')" aria-label="Assistir agora: ${escapeModelText(v.title)}">Assistir agora</button>
+  </article>`).join('');
 }
+function openTutorial(id){
+  const v=TUTORIAL_VIDEOS.find(x=>x.id===id);if(!v)return;
+  tutTrigger=document.activeElement;
+  document.getElementById('tutTitle').textContent='TUTORIAL • '+v.title.toUpperCase();
+  document.getElementById('tutSub').textContent=v.summary;
+  document.getElementById('tutTime').textContent='00:00 / '+v.duration.replace('≈ ','');
+  document.getElementById('tutOverlay').hidden=false;
+  document.getElementById('tutCloseX').focus();
+}
+function closeTutorial(){
+  const o=document.getElementById('tutOverlay');if(!o||o.hidden)return;
+  o.hidden=true;
+  if(tutTrigger&&tutTrigger.focus)tutTrigger.focus();
+  tutTrigger=null;
+}
+function tutPlay(){notify('Este vídeo ainda não está disponível.')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTutorial()});
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='tutOverlay')closeTutorial()});
+
 function go(id){if(id==='videos')renderTutorialVideos();if(id==='discover'&&!browseInitialized){browseInitialized=true;renderBrowse()}if(id==='documents'&&!documentsInitialized){documentsInitialized=true;selectDocument(0)}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+id));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));const found=pages.find(p=>p[0]===id)||(id==='videos'?['videos','Vídeos tutoriais']:null);document.getElementById('crumbName').textContent=found?found[1]:'Início';window.dispatchEvent(new CustomEvent('app:pagechange',{detail:{page:id}}));const contentViewport=document.querySelector('.content');if(contentViewport)contentViewport.scrollTop=0;window.scrollTo({top:0,behavior:'smooth'})}
 document.addEventListener('click',e=>{const b=e.target.closest('.nav-btn[data-page]');if(b)go(b.dataset.page)});
 let toastTimer;function notify(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800)}
