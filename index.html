@@ -926,6 +926,56 @@ html[data-theme="dark"] .browse-detail-summary{background:#142D52!important;back
 .feature-viewport{border:1px solid #D8E0EB}
 html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
 </style>
+<style id="procurar-guia-cards">
+.mode-switch{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface);margin:0 0 16px}
+.mode-switch button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;cursor:pointer}
+.mode-switch button[aria-pressed="true"]{background:var(--primary);color:var(--surface)}
+.mode-switch button:focus-visible,.guide-card:focus-visible,.guide-opts button:focus-visible,.guide-back:focus-visible,.guide-link:focus-visible,.guide-next:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#page-discover.guide-mode .search-panel,#page-discover.guide-mode #browseBack,#page-discover.guide-mode #browseHeader,#page-discover.guide-mode #assetGrid,#page-discover.guide-mode #searchHint{display:none!important}
+.guide-flow{display:flex;flex-direction:column;gap:14px}
+.guide-flow[hidden]{display:none!important}
+.guide-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.guide-steps{display:flex;gap:6px;flex-wrap:wrap}
+.guide-steps span{font-size:12px;font-weight:700;color:var(--muted);padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.guide-steps span.done{color:var(--ink)}
+#guideFlow .guide-steps span.on{background:var(--primary);color:var(--surface)!important;border-color:var(--primary)}
+.guide-actions{display:flex;gap:8px;align-items:center}
+.guide-back,.guide-link{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.guide-link{border-style:dashed;color:var(--accent)}
+.guide-title{margin:4px 0 0;font-size:20px}
+.guide-sub{margin:0}
+.guide-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.guide-list{display:flex;flex-direction:column;gap:8px}
+.guide-card{position:relative;font:inherit;color:var(--ink);text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:76px;width:100%;transition:border-color .15s,background .15s;text-decoration:none}
+.guide-card:hover{border-color:var(--accent)}
+.guide-card.sel{border-color:var(--primary);background:var(--green-soft);box-shadow:inset 0 0 0 1px var(--primary)}
+.guide-card.sel::after{content:"✓";position:absolute;right:10px;top:9px;width:20px;height:20px;border-radius:50%;background:var(--primary);color:var(--surface);font-size:12px;font-weight:800;display:grid;place-items:center}
+.guide-card.row{flex-direction:row;align-items:center;min-height:52px}
+.guide-card.alt{border-style:dashed;background:var(--surface);color:var(--accent)}
+.guide-card .gi{width:34px;height:34px;flex:none;border-radius:10px;background:var(--green-soft);color:var(--primary);display:grid;place-items:center}
+.guide-card .gbody{display:flex;flex-direction:column;gap:3px;min-width:0}
+.guide-card .gt{font-size:14px;font-weight:800;line-height:1.3}
+.guide-card .gs{font-size:12.5px;color:var(--muted);line-height:1.45}
+.guide-card.sel .gt{padding-right:24px}
+.guide-q{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.guide-q .qt{font-size:14px;font-weight:800;line-height:1.35}
+.guide-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.guide-opts button{font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:9px 8px;cursor:pointer}
+.guide-opts button[aria-pressed="true"]{background:var(--primary);color:var(--surface);border-color:var(--primary)}
+.guide-next{font:inherit;font-size:14px;font-weight:800;padding:12px 16px;border-radius:12px;border:0;background:var(--primary);color:var(--surface);cursor:pointer;align-self:flex-start}
+.guide-next:disabled{opacity:.45;cursor:not-allowed}
+.guide-result{background:var(--primary);color:var(--surface);border-radius:15px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.guide-result .rl{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.guide-result .rt{font-size:19px;font-weight:800;line-height:1.3}
+.guide-result .rs{font-size:12.5px;opacity:.85}
+.guide-label{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin-top:4px}
+.guide-check{font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer}
+.guide-check[aria-pressed="true"]{border-color:var(--primary);background:var(--green-soft)}
+.guide-check::before{content:"☐  ";}
+.guide-check[aria-pressed="true"]::before{content:"☑  ";}
+.guide-note{font-size:12.5px;color:var(--muted);line-height:1.5;border-top:1px dashed var(--line);padding-top:10px;margin:0}
+</style>
+
 </head>
 <body class="auth-gate">
 
@@ -1039,8 +1089,13 @@ html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
     </section>
     <section class="page" id="page-discover">
       <div class="page-head"><div><div class="eyebrow">Explore possibilidades</div><h1>Procurar protecção</h1><p class="sub">Explore as modalidades de PI e descubra produtos e serviços que podem ser relevantes para a sua criação.</p></div></div>
+      <div class="mode-switch" role="group" aria-label="Modo de procura">
+        <button type="button" data-mode="explore" aria-pressed="true">Explorar tudo</button>
+        <button type="button" data-mode="guide" aria-pressed="false">Guia por cards</button>
+      </div>
       <div class="search-panel"><form class="searchbox" id="searchForm"><span id="searchIcon"></span><input id="searchInput" placeholder="Pesquisar classes, produtos ou serviços…" aria-label="Pesquisar classes, produtos ou serviços"><button class="btn btn-primary" type="submit"><span id="searchBtnIcon"></span> Pesquisar</button></form><div class="chips" id="searchChips"><button class="chip active" data-filter="all">Todos</button><button class="chip" data-filter="Marcas">Marcas</button><button class="chip" data-filter="Patentes">Patentes</button><button class="chip" data-filter="Modelos de utilidade">Modelos de utilidade</button><button class="chip" data-filter="Desenhos e modelos industriais">Desenhos industriais</button><button class="chip" data-filter="Direito de autor">Direito de autor e conexos</button><button class="chip" data-filter="Nomes e insígnias de estabelecimento">Nomes e insígnias</button><button class="chip" data-filter="Recompensas">Recompensas</button><button class="chip" data-filter="Indicações geográficas">Indicações geográficas</button><button class="chip" data-filter="Segredos comerciais">Segredos comerciais</button></div></div>
       <button class="browse-back" id="browseBack" style="display:none" onclick="browseBack()"></button><div class="section-row" id="browseHeader"><div><h2 id="browseTitle">Todos os grupos e subgrupos</h2><p class="sub" id="browseSubtitle" style="margin:5px 0 0">Explore os conteúdos organizados por modalidade de Propriedade Intelectual.</p></div><span class="status green" id="browseCount"><i class="status-dot"></i> A carregar</span></div><div class="browse-grid" id="assetGrid"></div><div class="empty-hint hl-navy hl-note" id="searchHint">Nota jurídica: a Classificação de Nice organiza produtos nas classes 1–34 e serviços nas classes 35–45, exclusivamente para especificar pedidos de marca. Não é uma taxonomia geral de PI. Os grupos e exemplos das outras modalidades são orientadores. Consulte a <a href="https://nclpub.wipo.int/enfr/pdf-download.pdf?lang=en&amp;tab=class_headings&amp;dateInForce=20260101" target="_blank" rel="noreferrer">Classificação de Nice 2026 da OMPI</a> e a informação do <a href="https://gue.gov.ao/portal/marcas-e-patentes-iapi" target="_blank" rel="noreferrer">IAPI / GUE</a>.</div>
+      <div class="guide-flow" id="guideFlow" hidden></div>
     </section>
     <section class="page" id="page-chat">
       <div class="chat-toolbar"><button class="btn btn-secondary" onclick="newConversation()"><span id="resetIcon"></span> Nova Conversa</button></div>
@@ -2286,4 +2341,145 @@ const resetPasswordButton=document.getElementById('resetPasswordButton'),passwor
 })();
 
 </script>
+<script id="procurar-guia-cards-js">
+(function(){
+const GUIDE_FAMILIES=[
+ {title:'Alimentos e bebidas',classes:[29,30,31,32,33,34,43]},
+ {title:'Saúde e beleza',classes:[3,5,10,44]},
+ {title:'Químicos e materiais',classes:[1,2,4,17,22,40]},
+ {title:'Tecnologia e software',classes:[9,38,42]},
+ {title:'Vestuário e acessórios',classes:[14,18,23,25,26]},
+ {title:'Casa e construção',classes:[11,19,20,21,24,27,37]},
+ {title:'Máquinas e transporte',classes:[6,7,8,12,13,39]},
+ {title:'Educação e lazer',classes:[15,28,41]},
+ {title:'Negócios e serviços',classes:[16,35,36,45]}
+];
+const GUIDE_TYPES=[
+ {key:'Marcas',title:'Marca',desc:'Um nome, logótipo ou sinal para vender',icon:'tag'},
+ {key:'Patentes',title:'Patente',desc:'Uma invenção técnica nova',icon:'spark'},
+ {key:'Modelos de utilidade',title:'Modelo de utilidade',desc:'Uma melhoria prática de um objecto',icon:'box'},
+ {key:'Desenhos e modelos industriais',title:'Desenho industrial',desc:'A forma ou aparência de um produto',icon:'image'},
+ {key:'Direito de autor',title:'Direito de autor',desc:'Texto, música, software, imagem',icon:'fileText'},
+ {key:'Nomes e insígnias de estabelecimento',title:'Nome de estabelecimento',desc:'O nome de uma loja ou oficina',icon:'briefcase'},
+ {key:'Recompensas',title:'Recompensa',desc:'Um prémio ou distinção recebido',icon:'check'},
+ {key:'Indicações geográficas',title:'Indicação geográfica',desc:'Um produto ligado a uma região',icon:'globe'},
+ {key:'Segredos comerciais',title:'Segredo comercial',desc:'Uma receita ou processo confidencial',icon:'lock'}
+];
+const GUIDE_QUESTIONS=[
+ {id:'vende',q:'Vai usar o nome para vender ou prestar um serviço?',opts:['Sim','Não']},
+ {id:'busca',q:'Quer verificar antes se já existe um sinal igual?',opts:['Sim, fazer busca','Não, avançar']},
+ {id:'quem',q:'Quem faz o pedido?',opts:['Titular','Representante']}
+];
+const GUIDE_RESULT={
+ 'Marcas':{form:'Pedido de Registo de marca (IAPI)',model:0},
+ 'Patentes':{form:'Pedido de Criações e Inovações Industriais (IAPI)',model:1},
+ 'Modelos de utilidade':{form:'Pedido de Criações e Inovações Industriais (IAPI)',model:1},
+ 'Desenhos e modelos industriais':{form:'Pedido de Criações e Inovações Industriais (IAPI)',model:1},
+ 'Direito de autor':{form:'Requerimento para o Registo de Obras Intelectuais (SENADIAC)',model:6}
+};
+const GUIDE_STEP_LABEL={type:'Tipo',family:'Área',classes:'Classe',group:'Grupo',examples:'Exemplo',questions:'Perguntas',result:'Resultado'};
+const GUIDE_CONTACT='https://gue.gov.ao/portal/marcas-e-patentes-iapi';
+const GUIDE_EMPTY={screen:'type',type:null,family:null,cls:null,group:null,example:null,answers:{},checks:{}};
+let guide=JSON.parse(JSON.stringify(GUIDE_EMPTY));
+let guideHistory=[];
+
+function guideSnap(){return JSON.parse(JSON.stringify(guide))}
+function guideNext(patch){guideHistory.push(guideSnap());Object.assign(guide,patch);renderGuide();browseScrollTop(0,0)}
+function guideBackStep(){if(guideHistory.length){guide=guideHistory.pop();renderGuide();browseScrollTop(0,0)}}
+function guideRestart(){guideHistory=[];guide=JSON.parse(JSON.stringify(GUIDE_EMPTY));renderGuide();browseScrollTop(0,0)}
+function guidePath(){return guide.type==='Marcas'?['type','family','classes','examples','questions','result']:['type','group','examples','result']}
+function guideClass(){return niceClasses.find(c=>Number(c.n)===Number(guide.cls))}
+function guideGroup(){return (typeGroups[guide.type]||[])[guide.group]}
+function guideExampleTitle(){const c=guide.type==='Marcas'?guideClass():guideGroup();return c?c.examples[guide.example]:''}
+function guideCard(o){
+ const cls=['guide-card',o.sel?'sel':'',o.row?'row':'',o.alt?'alt':''].join(' ').replace(/\s+/g,' ').trim();
+ const icon=o.icon?`<span class="gi">${ic(o.icon,18)}</span>`:'';
+ const sub=o.sub?`<span class="gs">${escapeModelText(o.sub)}</span>`:'';
+ const attrs=(o.attrs||'')+(o.pressed!==undefined?` aria-pressed="${o.pressed}"`:'');
+ return `<button type="button" class="${cls}" ${attrs}>${icon}<span class="gbody"><span class="gt">${escapeModelText(o.title)}</span>${sub}</span></button>`;
+}
+function guideLink(title,sub,icon){
+ return `<a class="guide-card alt row" href="${GUIDE_CONTACT}" target="_blank" rel="noopener">${icon?`<span class="gi">${ic(icon,18)}</span>`:''}<span class="gbody"><span class="gt">${escapeModelText(title)}</span><span class="gs">${escapeModelText(sub)}</span></span></a>`;
+}
+const GUIDE_VIEWS={
+ type(){return{title:'O que quer proteger?',sub:'Escolha uma opção. Não é preciso escrever nada.',
+  body:`<div class="guide-grid">${GUIDE_TYPES.map(t=>guideCard({title:t.title,sub:t.desc,icon:t.icon,attrs:`data-act="pick-type" data-key="${escapeModelText(t.key)}"`})).join('')}</div>`+
+  `<div class="guide-list" style="margin-top:4px">${guideLink('Não encontro o meu caso','Abre o guia de contacto do IAPI (GUE)','files')}</div>`}},
+ family(){return{title:'Marca: em que área está o seu produto?',sub:'Escolha a área mais próxima. As 45 classes de Nice estão agrupadas em 9 áreas.',
+  body:`<div class="guide-grid">${GUIDE_FAMILIES.map((f,i)=>guideCard({title:f.title,sub:`${f.classes.length} classes`,icon:(niceClasses.find(c=>Number(c.n)===f.classes[0])||{}).icon||'tag',attrs:`data-act="pick-family" data-i="${i}"`})).join('')}</div>`}},
+ classes(){const f=GUIDE_FAMILIES[guide.family]||{title:'',classes:[]};
+  return{title:`Área: ${f.title}`,sub:'Escolha a classe que mais se aproxima do seu produto ou serviço.',
+  body:`<div class="guide-list">${f.classes.map(n=>{const c=niceClasses.find(x=>Number(x.n)===n);return c?guideCard({row:true,title:`Classe ${c.n} · ${c.title}`,attrs:`data-act="pick-class" data-n="${n}"`}):''}).join('')}</div>`}},
+ group(){const gs=typeGroups[guide.type]||[];
+  return{title:'Em que grupo se enquadra a sua criação?',sub:'Escolha o grupo mais próximo. Esta organização é orientadora.',
+  body:`<div class="guide-grid">${gs.map((g,i)=>guideCard({title:g.title,sub:g.desc||'',icon:g.icon||'tag',attrs:`data-act="pick-group" data-i="${i}"`})).join('')}</div>`}},
+ examples(){const isM=guide.type==='Marcas';const src=isM?guideClass():guideGroup();const list=(src&&src.examples)||[];
+  const title=isM?(src?`Classe ${src.n} · ${src.title}`:''):(src?src.title:'');
+  return{title:'Qual destes exemplos se parece com o seu?',sub:title,
+  body:`<div class="guide-list">${list.map((x,i)=>guideCard({row:true,title:x,attrs:`data-act="pick-example" data-i="${i}"`})).join('')}`+
+  guideCard({row:true,alt:true,title:'Nenhum destes',sub:'Volta ao passo anterior',attrs:'data-act="back"'})+`</div>`}},
+ questions(){const done=GUIDE_QUESTIONS.every(q=>guide.answers[q.id]!==undefined);
+  return{title:'Três perguntas, só sim ou não',sub:`Exemplo escolhido: ${guideExampleTitle()}`,
+  body:GUIDE_QUESTIONS.map(q=>`<div class="guide-q"><div class="qt">${escapeModelText(q.q)}</div><div class="guide-opts">${q.opts.map((o,j)=>`<button type="button" data-act="answer" data-q="${q.id}" data-v="${j}" aria-pressed="${guide.answers[q.id]===j}">${escapeModelText(o)}</button>`).join('')}</div></div>`).join('')+
+  `<button type="button" class="guide-next" data-act="to-result" ${done?'':'disabled'}>Ver resultado</button>`}},
+ result(){const R=GUIDE_RESULT[guide.type];const isM=guide.type==='Marcas';
+  const ctx=isM?`Classe ${guideClass()?.n} · ${guideExampleTitle()}`:`${guideGroup()?.title||''} · ${guideExampleTitle()}`;
+  if(!R){return{title:'Sem formulário nesta aplicação',sub:'Para esta modalidade, ainda não há formulário de pedido na aplicação.',
+   body:`<div class="guide-result"><div class="rl">Próximo passo</div><div class="rt">Guia de contacto (IAPI / GUE)</div><div class="rs">${escapeModelText(ctx)}</div></div>`+
+   `<div class="guide-list">${guideLink('Abrir o guia de contacto','Confirme os requisitos com a entidade competente','files')}${guideCard({row:true,alt:true,title:'Começar de novo',attrs:'data-act="restart"'})}</div>`+
+   `<p class="guide-note">Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`}}
+  const labels=isM?[`Logótipo em ficheiro (se houver)`,`Lista de produtos ou serviços da classe ${guideClass()?.n}`,'Documento de identificação do titular']:['Descrição clara do que foi criado','Provas de autoria, data e uso','Dados de quem é o titular'];
+  const busca=isM&&guide.answers.busca===0?`<p class="guide-note">Antes do registo, faça a busca de anterioridade («Pedido de Exame de Anterioridade», IAPI).</p>`:'';
+  return{title:'Resultado e próximos passos',sub:'Confirme os dados antes de submeter. A submissão faz-se fora da aplicação.',
+  body:`<div class="guide-result"><div class="rl">Formulário sugerido</div><div class="rt">${escapeModelText(R.form)}</div><div class="rs">${escapeModelText(ctx)}</div></div>`+
+  busca+
+  `<div class="guide-list">${guideCard({row:true,title:'Ver modelo com dados fictícios',sub:'Campos explicados, com exemplo já preenchido',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})}${guideLink('Guia de contacto (IAPI / GUE)','Informação oficial sobre pedidos e taxas','globe')}</div>`+
+  `<div class="guide-label">Documentos a preparar (marque cada um)</div>`+
+  labels.map((t,i)=>`<button type="button" class="guide-check" data-act="check" data-i="${i}" aria-pressed="${!!guide.checks[i]}">${escapeModelText(t)}</button>`).join('')+
+  `<p class="guide-note">Sugestão a confirmar no IAPI. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`}}
+};
+
+function renderGuide(){
+ const el=document.getElementById('guideFlow');if(!el)return;
+ const path=guidePath(),idx=Math.max(0,path.indexOf(guide.screen));
+ const steps=guide.screen==='type'?'':path.map((s,i)=>`<span class="${i===idx?'on':i<idx?'done':''}">${i+1}. ${GUIDE_STEP_LABEL[s]}</span>`).join('');
+ const back=guideHistory.length?`<button type="button" class="guide-back" data-act="back">${ic('arrowBack',14)} Voltar</button>`:'';
+ const restart=guide.screen!=='type'?`<button type="button" class="guide-link" data-act="restart">Recomeçar</button>`:'';
+ const v=(GUIDE_VIEWS[guide.screen]||GUIDE_VIEWS.type)();
+ el.innerHTML=`<div class="guide-top"><div class="guide-steps" aria-label="Passos">${steps}</div><div class="guide-actions">${back}${restart}</div></div><h2 class="guide-title">${v.title}</h2><p class="sub guide-sub">${escapeModelText(v.sub)}</p>${v.body}`;
+}
+
+function guideShowModel(index){
+ const modal=document.getElementById('filledFormExamplesModal');if(!modal)return;
+ renderFilledFormModel(index);
+ window.filledModelReturnFocus=document.activeElement;modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('filled-model-open');document.getElementById('filledModelClose').focus();
+ requestAnimationFrame(()=>{const frame=document.getElementById('filledFormPreviewFrame');if(frame?.contentDocument?.documentElement)fitActualFormFrame(frame)});
+}
+function setDiscoverMode(mode){
+ const page=document.getElementById('page-discover'),flow=document.getElementById('guideFlow');if(!page||!flow)return;
+ const on=mode==='guide';
+ page.classList.toggle('guide-mode',on);flow.hidden=!on;
+ document.querySelectorAll('.mode-switch [data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+ if(on)renderGuide();
+}
+document.querySelector('.mode-switch')?.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setDiscoverMode(b.dataset.mode)});
+document.getElementById('guideFlow')?.addEventListener('click',e=>{
+ const el=e.target.closest('[data-act]');if(!el)return;
+ switch(el.dataset.act){
+  case 'back':return guideBackStep();
+  case 'restart':return guideRestart();
+  case 'pick-type':return guideNext({type:el.dataset.key,family:null,cls:null,group:null,example:null,answers:{},checks:{},screen:el.dataset.key==='Marcas'?'family':'group'});
+  case 'pick-family':return guideNext({family:Number(el.dataset.i),screen:'classes'});
+  case 'pick-class':return guideNext({cls:Number(el.dataset.n),example:null,screen:'examples'});
+  case 'pick-group':return guideNext({group:Number(el.dataset.i),example:null,screen:'examples'});
+  case 'pick-example':return guideNext({example:Number(el.dataset.i),answers:{},screen:guide.type==='Marcas'?'questions':'result'});
+  case 'answer':guide.answers[el.dataset.q]=Number(el.dataset.v);return renderGuide();
+  case 'to-result':return guideNext({screen:'result'});
+  case 'check':{const i=el.dataset.i;guide.checks[i]=!guide.checks[i];return renderGuide()}
+  case 'model':return guideShowModel(Number(el.dataset.i));
+ }
+});
+})();
+</script>
+
 </body></html>
