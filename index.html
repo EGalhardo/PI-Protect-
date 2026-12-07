@@ -468,15 +468,20 @@ html[data-theme="dark"] .nav-btn.active{background:#DCE8F8!important;color:#142D
 html[data-theme="dark"] .nav-btn.active svg{stroke:#315B91!important}
 html[data-theme="dark"] .sidebar .nav-btn.active{background:#DCE8F8!important;color:#142D52!important}
 html[data-theme="dark"] .sidebar .nav-btn.active svg{stroke:#315B91!important}
-/* Modo claro: botões de Próximos passos e notas com o estilo do item ativo (#0B1F46, texto e ícone brancos). */
+/* Modo claro: notas com o estilo do item ativo (#0B1F46, texto e ícone brancos). */
 html:not([data-theme="dark"]) .hl-navy{background:#0B1F46;color:#FFFFFF}
 html:not([data-theme="dark"]) .hl-navy *{color:#FFFFFF}
-html:not([data-theme="dark"]) .hl-navy svg,html:not([data-theme="dark"]) .home-next-row.hl-navy span[id^="nextArrow"] svg{stroke:#FFFFFF;color:#FFFFFF}
-html:not([data-theme="dark"]) .home-next-row.hl-navy{border-radius:12px;padding:13px 14px;margin-bottom:8px;border-bottom:0}
-html:not([data-theme="dark"]) .home-next-row.hl-navy .activity-ic{background:#FFFFFF;color:#0B1F46}
-html:not([data-theme="dark"]) .home-next-row.hl-navy .activity-ic svg{stroke:#0B1F46}
+html:not([data-theme="dark"]) .hl-navy svg{stroke:#FFFFFF;color:#FFFFFF}
 html:not([data-theme="dark"]) .hl-note{border-radius:12px}
 html:not([data-theme="dark"]) .hl-note a{text-decoration:underline}
+/* Modo claro: botões de Próximos passos, em branco com texto azul-escuro e ícone em azul-escuro. */
+html:not([data-theme="dark"]) .hl-row{background:#FFFFFF;color:#0B1F46;border:1px solid #D8E0EB;border-radius:12px;padding:13px 14px;margin-bottom:8px}
+html:not([data-theme="dark"]) .hl-row:last-child{margin-bottom:0}
+html:not([data-theme="dark"]) .hl-row:hover{border-color:#0B1F46}
+html:not([data-theme="dark"]) .hl-row strong,html:not([data-theme="dark"]) .hl-row small{color:#0B1F46}
+html:not([data-theme="dark"]) .hl-row .activity-ic{background:#0B1F46;color:#FFFFFF}
+html:not([data-theme="dark"]) .hl-row .activity-ic svg{stroke:#FFFFFF}
+html:not([data-theme="dark"]) .hl-row span[id^="nextArrow"] svg{stroke:#0B1F46;color:#0B1F46}
 /* Área central, modo claro: elementos com fundo #EAF0F7 passam ao mesmo estilo do item ativo (#0B1F46, texto e ícone brancos). */
 html:not([data-theme="dark"]) .content :is(.status.blue,.status.green,.chip.active,.msg .mini-avatar,.profile-big,.home-metric-icon,.home-metric-tag,.home-metrics-period,.form-model-chip,.browse-detail-icon){background:#0B1F46;color:#FFFFFF;border-color:#0B1F46}
 html:not([data-theme="dark"]) .content :is(.status.blue,.status.green,.chip.active,.msg .mini-avatar,.profile-big,.home-metric-icon,.home-metric-tag,.home-metrics-period,.form-model-chip,.browse-detail-icon) svg{stroke:#FFFFFF}
@@ -948,7 +953,7 @@ html[data-theme="dark"] .searchbox input{background:transparent!important;border
         <article class="home-metric"><div class="home-metric-top"><span class="home-metric-icon" id="homeMetricIconViewed"></span><span class="home-metric-tag">Nesta sessão</span></div><strong class="home-metric-value" id="homeMetricViewed" aria-live="polite">0</strong><h3>Formulários consultados</h3><p>Modelos diferentes que abriu nesta sessão.</p><button class="home-metric-link" type="button" onclick="go('documents')">Continuar a consultar <span aria-hidden="true">→</span></button></article>
       </div>
       <p class="home-metrics-note">Os indicadores de actividade são locais a esta sessão. Os formulários apresentados são modelos oficiais disponíveis — a aplicação ainda não cria formulários preenchidos.</p>
-      <div class="section-row"><h2>Próximos passos</h2></div><div class="card home-next"><button class="home-next-row hl-navy" onclick="go('chat')"><span class="activity-ic" id="act1"></span><span><strong>Abrir assistente</strong><small>Responda às perguntas que faltam</small></span><span id="nextArrow1"></span></button><button class="home-next-row hl-navy" onclick="go('documents')"><span class="activity-ic" id="act3"></span><span><strong>Rever documento</strong><small>Pedido de marca em rascunho</small></span><span id="nextArrow2"></span></button><button class="home-next-row hl-navy" onclick="go('videos')"><span class="activity-ic" id="act4"></span><span><strong>Vídeos Tutoriais</strong><small>Aprenda a usar o assistente e os formulários</small></span><span id="nextArrow3"></span></button></div>
+      <div class="section-row"><h2>Próximos passos</h2></div><div class="card home-next"><button class="home-next-row hl-row" onclick="go('chat')"><span class="activity-ic" id="act1"></span><span><strong>Abrir assistente</strong><small>Responda às perguntas que faltam</small></span><span id="nextArrow1"></span></button><button class="home-next-row hl-row" onclick="go('documents')"><span class="activity-ic" id="act3"></span><span><strong>Rever documento</strong><small>Pedido de marca em rascunho</small></span><span id="nextArrow2"></span></button><button class="home-next-row hl-row" onclick="go('videos')"><span class="activity-ic" id="act4"></span><span><strong>Vídeos Tutoriais</strong><small>Aprenda a usar o assistente e os formulários</small></span><span id="nextArrow3"></span></button></div>
     </section>
     <section class="page" id="page-videos">
       <div class="page-head"><div><div class="eyebrow">Aprender a usar a aplicação</div><h1>Vídeos tutoriais</h1><p class="sub">Vídeos curtos para usar o assistente, consultar formulários e gerir a sua conta.</p></div></div>
