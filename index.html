@@ -998,6 +998,7 @@ html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
 .guide-board .guide-card{padding-left:10px;padding-right:10px}
 .guide-board .guide-card .gt{font-size:12.5px;letter-spacing:-.01em;overflow-wrap:anywhere}
 .guide-board .guide-card{min-width:0}
+.guide-board > .gp:only-child{grid-column:1 / -1}
 .guide-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .guide-rule{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .guide-rule .rh{font-size:13.5px;font-weight:800;margin-bottom:4px}
@@ -2523,7 +2524,9 @@ function renderGuide(){
  const passos=isMarca()||!guide.type?PASSOS_MARCA:PASSOS_OUTROS;
  const atual=progresso();
  const bar=passos.map((s,i)=>{const n=i+1;const cls=n<atual?'done':n===atual?'on':'';return `<span class="gs-item ${cls}"><span class="gs-n">${n}</span>${s}</span>`+(i<passos.length-1?'<span class="gs-sep" aria-hidden="true">›</span>':'')}).join('');
- const board=painel1()+painel2()+painel3()+painel4()+painel5()+painel6();
+ const paineisGuia=[painel1(),painel2(),painel3(),painel4(),painel5(),painel6()];
+// Só aparecem os painéis já alcançados: um painel que ainda é só um placeholder («Escolha…») fica escondido até o utilizador avançar.
+ const board=paineisGuia.filter(h=>!h.includes('<div class="gp-b"><div class="gp-empty">')).join('');
  el.innerHTML=`<div class="gs-bar" aria-label="Passos">${bar}</div><div class="guide-board">${board}</div><div class="guide-rules">${REGRAS.map(r=>`<div class="guide-rule"><div class="rh">${escapeModelText(r[0])}</div><div class="rp">${escapeModelText(r[1])}</div></div>`).join('')}</div><p class="guide-foot">Outras modalidades (patente, modelo, desenho, direito de autor, nome, recompensa, indicação geográfica e segredo): o painel 2 mostra os grupos e o painel 3 os exemplos, sem campos de texto. O painel 6 mostra o formulário sugerido quando existe, ou o guia de contacto. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`;
 }
 
