@@ -913,6 +913,14 @@ html[data-theme="dark"] .tut-cta{background:#1E4C8A;border-color:rgba(255,255,25
 .tut-close{background:#fff;color:#0B1F46;border:0;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
 @media(max-width:700px){.video-grid{grid-template-columns:1fr}.tut-brand{display:none}.tut-bigplay{width:64px;height:64px}}
 </style>
+<style id="procurar-detalhe-harmonia">
+/* Procurar, ficha de classe: sem painéis de confirmação e orientação; exemplos mais compactos. */
+.browse-detail-examples .browse-grid{grid-auto-rows:auto;align-items:start}
+.browse-detail-examples .browse-card{aspect-ratio:auto;height:auto;min-height:0;padding:18px 12px}
+.browse-detail-examples .browse-info{flex:none;min-height:0;padding:12px 14px}
+.browse-detail-examples .browse-info h3{min-height:0;-webkit-line-clamp:2}
+html[data-theme="dark"] .browse-detail-summary{background:#142D52!important;background-image:none!important}
+</style>
 </head>
 <body class="auth-gate">
 
@@ -1280,9 +1288,8 @@ function tileCard(item,index,kind='group'){
 }
 function sectionMarkup(title,description,count,cards){return `<section class="browse-section"><div class="browse-section-head"><div><h2>${title}</h2><p class="sub">${description}</p></div><span class="status green"><i class="status-dot"></i>${count}</span></div><div class="browse-grid">${cards.map((c,i)=>tileCard(c,i,c.kind||'group')).join('')}</div></section>`}
 function browseDetailMarkup({icon='tag',label='Activo de Propriedade Intelectual',summary='',checkTitle='O que confirmar',checks=[],examples=[],exampleLabel='Exemplos para explorar'}){
- const checklist=checks.map(text=>`<li>${text}</li>`).join('');
  const cards=examples.map((item,index)=>tileCard(item,index,'example')).join('');
- return `<div class="browse-detail-page"><div class="browse-detail-summary"><div class="browse-detail-icon">${ic(icon,30)}</div><div><span class="browse-detail-label">${label}</span><p>${summary}</p></div></div><div class="browse-detail-columns"><section class="browse-detail-panel"><div class="browse-detail-panel-icon">${ic('check',16)}</div><h3>${checkTitle}</h3><ul>${checklist}</ul></section><section class="browse-detail-panel browse-detail-panel--note"><div class="browse-detail-panel-icon">${ic('shield',16)}</div><h3>Orientação</h3><p>Os exemplos são indicativos. A protecção, a classificação e os requisitos devem ser confirmados para o caso concreto junto da entidade competente.</p></section></div>${examples.length?`<section class="browse-detail-examples"><div class="browse-detail-examples-head"><div><h3>${exampleLabel}</h3><p class="sub">Seleccione um exemplo para ver a respectiva ficha.</p></div><span class="status blue"><i class="status-dot"></i>${examples.length} itens</span></div><div class="browse-grid">${cards}</div></section>`:`<div class="browse-empty">Não encontrámos itens com este termo. Limpe a pesquisa para ver todos os exemplos.</div>`}<div class="browse-detail-note">Conteúdo informativo e orientativo; não constitui aconselhamento jurídico nem garante registo ou exclusividade.</div></div>`
+ return `<div class="browse-detail-page"><div class="browse-detail-summary"><div class="browse-detail-icon">${ic(icon,30)}</div><div><span class="browse-detail-label">${label}</span><p>${summary}</p></div></div>${examples.length?`<section class="browse-detail-examples"><div class="browse-detail-examples-head"><div><h3>${exampleLabel}</h3><p class="sub">Seleccione um exemplo para ver a respectiva ficha.</p></div><span class="status blue"><i class="status-dot"></i>${examples.length} itens</span></div><div class="browse-grid">${cards}</div></section>`:`<div class="browse-empty">Não encontrámos itens com este termo. Limpe a pesquisa para ver todos os exemplos.</div>`}<div class="browse-detail-note">Conteúdo informativo e orientativo; não constitui aconselhamento jurídico nem garante registo ou exclusividade.</div></div>`
 }
 function saveBrowseState(){browseHistory.push({browseFilter,browseLevel,selectedNiceClass,selectedGroup,selectedExample,query:document.getElementById('searchInput').value,scrollTop:document.querySelector('.content')?.scrollTop||0,windowY:window.scrollY||0})}
 function browseScrollTop(scrollTop=0,windowY=0){const content=document.querySelector('.content');if(content)content.scrollTop=scrollTop;window.scrollTo({top:windowY,behavior:'auto'})}
