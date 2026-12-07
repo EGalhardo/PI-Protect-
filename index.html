@@ -1001,20 +1001,15 @@ html[data-theme="dark"] .feature-viewport{border-color:rgba(255,255,255,.22)}
 /* Harmonia: mesmo espaçamento entre cabeçalho, tabuleiro, regras e nota. */
 .guide-flow{gap:16px}
 .guide-board{gap:16px}
-.guide-rules{gap:16px}
-.guide-foot{margin-top:-2px}
+.guide-foot{margin-top:0;padding:0 2px}
 .mode-switch{margin:0 0 18px}
 .guide-board > .gp:only-child{grid-column:1 / -1}
 .guide-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 .guide-nav .btn:disabled{opacity:.45;cursor:not-allowed}
 .guide-nav-pos{font-size:12px;color:var(--muted);font-weight:700;text-align:center}
-.guide-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.guide-rule{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.guide-rule .rh{font-size:13.5px;font-weight:800;margin-bottom:4px}
-.guide-rule .rp{font-size:12px;color:var(--muted);line-height:1.45}
 .guide-foot{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
-@container (max-width:939px){.guide-board{grid-template-columns:repeat(2,minmax(0,1fr))}.guide-rules{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container (max-width:639px){.guide-board{grid-template-columns:minmax(0,1fr)}.guide-rules{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:939px){.guide-board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:639px){.guide-board{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style id="logo-assistente-pi">
 /* Logótipo «Assistente de Propriedade Intelectual»: vertical nos ecrãs de entrada e no destaque; horizontal na barra lateral e na barra do telemóvel. */
@@ -2520,12 +2515,6 @@ function painel6(){
 
 const PASSOS_MARCA=['Tipo','Área','Classe','Exemplo','Perguntas','Resultado'];
 const PASSOS_OUTROS=['Tipo','Grupo','Exemplo','Resultado'];
-const REGRAS=[
- ['Só cards','Nenhum campo de texto. Tudo se escolhe com um toque ou clique.'],
- ['Uma escolha por ecrã','Cada ecrã mostra poucas opções, com o mesmo formato.'],
- ['Voltar sempre disponível','Cada ecrã tem um card «Voltar» ou «Nenhum destes».'],
- ['Sem resposta certa','«Não encontro o meu caso» leva a um guia de contacto.']
-];
 
 function renderGuide(){
  const el=document.getElementById('guideFlow');if(!el)return;
@@ -2535,7 +2524,7 @@ function renderGuide(){
  const paineisGuia=[painel1(),painel2(),painel3(),painel4(),painel5(),painel6()];
 // Um passo de cada vez: mostra só o painel da etapa visível.
  const board=paineisGuia[vista-1]||'';const total=passos.length;const navAnt=vista>1;const navSeg=vista<atual;
- el.innerHTML=`<div class="gs-bar" aria-label="Passos">${bar}</div><div class="guide-board">${board}</div><nav class="guide-nav" aria-label="Navegação entre etapas"><button type="button" class="btn btn-secondary" data-act="nav-back" ${navAnt?'':'disabled'}>← Voltar</button><span class="guide-nav-pos">Passo ${vista} de ${total}</span><button type="button" class="btn btn-primary" data-act="nav-next" ${navSeg?'':'disabled'}>Avançar →</button></nav><div class="guide-rules">${REGRAS.map(r=>`<div class="guide-rule"><div class="rh">${escapeModelText(r[0])}</div><div class="rp">${escapeModelText(r[1])}</div></div>`).join('')}</div><p class="guide-foot">Outras modalidades (patente, modelo, desenho, direito de autor, nome, recompensa, indicação geográfica e segredo): o painel 2 mostra os grupos e o painel 3 os exemplos, sem campos de texto. O painel 6 mostra o formulário sugerido quando existe, ou o guia de contacto. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`;
+ el.innerHTML=`<div class="gs-bar" aria-label="Passos">${bar}</div><div class="guide-board">${board}</div><nav class="guide-nav" aria-label="Navegação entre etapas"><button type="button" class="btn btn-secondary" data-act="nav-back" ${navAnt?'':'disabled'}>← Voltar</button><span class="guide-nav-pos">Passo ${vista} de ${total}</span><button type="button" class="btn btn-primary" data-act="nav-next" ${navSeg?'':'disabled'}>Avançar →</button></nav><p class="guide-foot">Outras modalidades (patente, modelo, desenho, direito de autor, nome, recompensa, indicação geográfica e segredo): o painel 2 mostra os grupos e o painel 3 os exemplos, sem campos de texto. O painel 6 mostra o formulário sugerido quando existe, ou o guia de contacto. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`;
 }
 
 function guideShowModel(index){
