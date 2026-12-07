@@ -2371,24 +2371,35 @@ const GUIDE_QUESTIONS=[
  {id:'quem',q:'Quem faz o pedido?',opts:['Titular','Representante']}
 ];
 const GUIDE_RESULT={
- 'Marcas':{form:'Pedido de Registo de marca (IAPI)',model:0},
- 'Patentes':{form:'Pedido de Criações e Inovações Industriais (IAPI)',model:1},
- 'Modelos de utilidade':{form:'Pedido de Criações e Inovações Industriais (IAPI)',model:1},
- 'Desenhos e modelos industriais':{form:'Pedido de Criações e Inovações Industriais (IAPI)',model:1},
- 'Direito de autor':{form:'Requerimento para o Registo de Obras Intelectuais (SENADIAC)',model:6}
+ 'Marcas':{form:'Registo de marca',entity:'IAPI',model:0},
+ 'Patentes':{form:'Criações e Inovações Industriais',entity:'IAPI',model:1},
+ 'Modelos de utilidade':{form:'Criações e Inovações Industriais',entity:'IAPI',model:1},
+ 'Desenhos e modelos industriais':{form:'Criações e Inovações Industriais',entity:'IAPI',model:1},
+ 'Direito de autor':{form:'Registo de Obras Intelectuais',entity:'SENADIAC',model:6}
 };
 const GUIDE_STEP_LABEL={type:'Tipo',family:'Área',classes:'Classe',group:'Grupo',examples:'Exemplo',questions:'Perguntas',result:'Resultado'};
 const GUIDE_CONTACT='https://gue.gov.ao/portal/marcas-e-patentes-iapi';
 const GUIDE_EMPTY={screen:'type',type:null,family:null,cls:null,group:null,example:null,answers:{},checks:{}};
 let guide=JSON.parse(JSON.stringify(GUIDE_EMPTY));
 let guideHistory=[];
+let guideTimer=null;
 
 function guideSnap(){return JSON.parse(JSON.stringify(guide))}
-function guideNext(patch){guideHistory.push(guideSnap());Object.assign(guide,patch);renderGuide();browseScrollTop(0,0)}
-function guideBackStep(){if(guideHistory.length){guide=guideHistory.pop();renderGuide();browseScrollTop(0,0)}}
-function guideRestart(){guideHistory=[];guide=JSON.parse(JSON.stringify(GUIDE_EMPTY));renderGuide();browseScrollTop(0,0)}
+function guideNext(patch){clearTimeout(guideTimer);guideHistory.push(guideSnap());Object.assign(guide,patch);renderGuide();browseScrollTop(0,0)}
+function guideBackStep(){
+ if(!guideHistory.length)return;
+ clearTimeout(guideTimer);
+ const from=guideSnap();
+ guide=guideHistory.pop();
+ // mantém em destaque a escolha feita no ecrã de onde se veio
+ const keep={type:'type',family:'family',cls:'classes',group:'group',example:'examples'};
+ Object.keys(keep).forEach(k=>{if(guide.screen===keep[k])guide[k]=from[k]});
+ renderGuide();browseScrollTop(0,0);
+}
+function guideRestart(){clearTimeout(guideTimer);guideHistory=[];guide=JSON.parse(JSON.stringify(GUIDE_EMPTY));renderGuide();browseScrollTop(0,0)}
 function guidePath(){return guide.type==='Marcas'?['type','family','classes','examples','questions','result']:['type','group','examples','result']}
 function guideClass(){return niceClasses.find(c=>Number(c.n)===Number(guide.cls))}
+function guideFamily(){return GUIDE_FAMILIES[guide.family]}
 function guideGroup(){return (typeGroups[guide.type]||[])[guide.group]}
 function guideExampleTitle(){const c=guide.type==='Marcas'?guideClass():guideGroup();return c?c.examples[guide.example]:''}
 function guideCard(o){
@@ -2403,40 +2414,40 @@ function guideLink(title,sub,icon){
 }
 const GUIDE_VIEWS={
  type(){return{title:'O que quer proteger?',sub:'Escolha uma opção. Não é preciso escrever nada.',
-  body:`<div class="guide-grid">${GUIDE_TYPES.map(t=>guideCard({title:t.title,sub:t.desc,icon:t.icon,attrs:`data-act="pick-type" data-key="${escapeModelText(t.key)}"`})).join('')}</div>`+
-  `<div class="guide-list" style="margin-top:4px">${guideLink('Não encontro o meu caso','Abre o guia de contacto do IAPI (GUE)','files')}</div>`}},
+  body:`<div class="guide-grid">${GUIDE_TYPES.map(t=>guideCard({title:t.title,sub:t.desc,icon:t.icon,sel:guide.type===t.key,attrs:`data-act="pick-type" data-key="${escapeModelText(t.key)}"`})).join('')}</div>`+
+  `<div class="guide-list" style="margin-top:4px">${guideLink('Não encontro o meu caso','Abre o guia de contacto','files')}</div>`}},
  family(){return{title:'Marca: em que área está o seu produto?',sub:'Escolha a área mais próxima. As 45 classes de Nice estão agrupadas em 9 áreas.',
-  body:`<div class="guide-grid">${GUIDE_FAMILIES.map((f,i)=>guideCard({title:f.title,sub:`${f.classes.length} classes`,icon:(niceClasses.find(c=>Number(c.n)===f.classes[0])||{}).icon||'tag',attrs:`data-act="pick-family" data-i="${i}"`})).join('')}</div>`}},
- classes(){const f=GUIDE_FAMILIES[guide.family]||{title:'',classes:[]};
-  return{title:`Área: ${f.title}`,sub:'Escolha a classe que mais se aproxima do seu produto ou serviço.',
-  body:`<div class="guide-list">${f.classes.map(n=>{const c=niceClasses.find(x=>Number(x.n)===n);return c?guideCard({row:true,title:`Classe ${c.n} · ${c.title}`,attrs:`data-act="pick-class" data-n="${n}"`}):''}).join('')}</div>`}},
+  body:`<div class="guide-grid">${GUIDE_FAMILIES.map((f,i)=>guideCard({title:f.title,sub:`${f.classes.length} classes`,icon:(niceClasses.find(c=>Number(c.n)===f.classes[0])||{}).icon||'tag',sel:guide.family===i,attrs:`data-act="pick-family" data-i="${i}"`})).join('')}</div>`}},
+ classes(){const f=guideFamily()||{title:'',classes:[]};
+  return{title:`${f.title}: qual é a classe?`,sub:'',
+  body:`<div class="guide-list">${f.classes.map(n=>{const c=niceClasses.find(x=>Number(x.n)===n);return c?guideCard({title:`Classe ${c.n}`,sub:c.title,sel:Number(guide.cls)===n,attrs:`data-act="pick-class" data-n="${n}"`}):''}).join('')}`+
+  guideCard({alt:true,row:true,title:'Voltar',sub:'Escolher outra área',attrs:'data-act="back"'})+`</div>`}},
  group(){const gs=typeGroups[guide.type]||[];
   return{title:'Em que grupo se enquadra a sua criação?',sub:'Escolha o grupo mais próximo. Esta organização é orientadora.',
-  body:`<div class="guide-grid">${gs.map((g,i)=>guideCard({title:g.title,sub:g.desc||'',icon:g.icon||'tag',attrs:`data-act="pick-group" data-i="${i}"`})).join('')}</div>`}},
+  body:`<div class="guide-grid">${gs.map((g,i)=>guideCard({title:g.title,sub:g.desc||'',icon:g.icon||'tag',sel:guide.group===i,attrs:`data-act="pick-group" data-i="${i}"`})).join('')}</div>`}},
  examples(){const isM=guide.type==='Marcas';const src=isM?guideClass():guideGroup();const list=(src&&src.examples)||[];
-  const title=isM?(src?`Classe ${src.n} · ${src.title}`:''):(src?src.title:'');
-  return{title:'Qual destes exemplos se parece com o seu?',sub:title,
-  body:`<div class="guide-list">${list.map((x,i)=>guideCard({row:true,title:x,attrs:`data-act="pick-example" data-i="${i}"`})).join('')}`+
-  guideCard({row:true,alt:true,title:'Nenhum destes',sub:'Volta ao passo anterior',attrs:'data-act="back"'})+`</div>`}},
- questions(){const done=GUIDE_QUESTIONS.every(q=>guide.answers[q.id]!==undefined);
-  return{title:'Três perguntas, só sim ou não',sub:`Exemplo escolhido: ${guideExampleTitle()}`,
-  body:GUIDE_QUESTIONS.map(q=>`<div class="guide-q"><div class="qt">${escapeModelText(q.q)}</div><div class="guide-opts">${q.opts.map((o,j)=>`<button type="button" data-act="answer" data-q="${q.id}" data-v="${j}" aria-pressed="${guide.answers[q.id]===j}">${escapeModelText(o)}</button>`).join('')}</div></div>`).join('')+
-  `<button type="button" class="guide-next" data-act="to-result" ${done?'':'disabled'}>Ver resultado</button>`}},
+  const head=isM?`Classe ${src?src.n:''}`:(src?src.title:'');
+  return{title:'Qual destes exemplos se parece com o seu?',sub:`${head} · escolha o exemplo mais próximo`.toUpperCase(),
+  body:`<div class="guide-list">${list.map((x,i)=>guideCard({row:true,sel:guide.example===i,title:x,attrs:`data-act="pick-example" data-i="${i}"`})).join('')}`+
+  guideCard({row:true,alt:true,title:'Nenhum destes',sub:isM?'Volta à lista de classes':'Volta à lista de grupos',attrs:'data-act="back"'})+`</div>`}},
+ questions(){
+  return{title:'Três perguntas, só sim ou não',sub:'',
+  body:GUIDE_QUESTIONS.map(q=>`<div class="guide-q"><div class="qt">${escapeModelText(q.q)}</div><div class="guide-opts">${q.opts.map((o,j)=>`<button type="button" data-act="answer" data-q="${q.id}" data-v="${j}" aria-pressed="${guide.answers[q.id]===j}">${escapeModelText(o)}</button>`).join('')}</div></div>`).join('')}},
  result(){const R=GUIDE_RESULT[guide.type];const isM=guide.type==='Marcas';
-  const ctx=isM?`Classe ${guideClass()?.n} · ${guideExampleTitle()}`:`${guideGroup()?.title||''} · ${guideExampleTitle()}`;
+  const ctx=isM?`Classe ${guideClass()?.n} · ${guideFamily()?.title||''} · IAPI`:`${guideGroup()?.title||''} · ${R?R.entity:''}`;
   if(!R){return{title:'Sem formulário nesta aplicação',sub:'Para esta modalidade, ainda não há formulário de pedido na aplicação.',
-   body:`<div class="guide-result"><div class="rl">Próximo passo</div><div class="rt">Guia de contacto (IAPI / GUE)</div><div class="rs">${escapeModelText(ctx)}</div></div>`+
+   body:`<div class="guide-result"><div class="rl">Próximo passo</div><div class="rt">Guia de contacto (IAPI / GUE)</div><div class="rs">${escapeModelText(`${guideGroup()?.title||''} · ${guideExampleTitle()}`)}</div></div>`+
    `<div class="guide-list">${guideLink('Abrir o guia de contacto','Confirme os requisitos com a entidade competente','files')}${guideCard({row:true,alt:true,title:'Começar de novo',attrs:'data-act="restart"'})}</div>`+
    `<p class="guide-note">Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`}}
-  const labels=isM?[`Logótipo em ficheiro (se houver)`,`Lista de produtos ou serviços da classe ${guideClass()?.n}`,'Documento de identificação do titular']:['Descrição clara do que foi criado','Provas de autoria, data e uso','Dados de quem é o titular'];
+  const labels=isM?['Logótipo em ficheiro (se houver)',`Lista de produtos da classe ${guideClass()?.n}`,'Documento de identificação do titular']:['Descrição clara do que foi criado','Provas de autoria, data e uso','Dados de quem é o titular'];
   const busca=isM&&guide.answers.busca===0?`<p class="guide-note">Antes do registo, faça a busca de anterioridade («Pedido de Exame de Anterioridade», IAPI).</p>`:'';
-  return{title:'Resultado e próximos passos',sub:'Confirme os dados antes de submeter. A submissão faz-se fora da aplicação.',
+  const checks=labels.map((t,i)=>{const on=guide.checks[i]!==undefined?!!guide.checks[i]:i<2;return `<button type="button" class="guide-check" data-act="check" data-i="${i}" aria-pressed="${on}">${escapeModelText(t)}</button>`}).join('');
+  return{title:'Resultado e próximos passos',sub:'',
   body:`<div class="guide-result"><div class="rl">Formulário sugerido</div><div class="rt">${escapeModelText(R.form)}</div><div class="rs">${escapeModelText(ctx)}</div></div>`+
   busca+
-  `<div class="guide-list">${guideCard({row:true,title:'Ver modelo com dados fictícios',sub:'Campos explicados, com exemplo já preenchido',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})}${guideLink('Guia de contacto (IAPI / GUE)','Informação oficial sobre pedidos e taxas','globe')}</div>`+
-  `<div class="guide-label">Documentos a preparar (marque cada um)</div>`+
-  labels.map((t,i)=>`<button type="button" class="guide-check" data-act="check" data-i="${i}" aria-pressed="${!!guide.checks[i]}">${escapeModelText(t)}</button>`).join('')+
-  `<p class="guide-note">Sugestão a confirmar no IAPI. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`}}
+  `<div class="guide-list">${guideCard({row:true,sel:true,title:'Abrir formulário com ajuda',sub:'Campos explicados, passo a passo',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})}${guideCard({row:true,title:'Ver modelo com dados fictícios',sub:'Exemplo já preenchido',icon:'fileText',attrs:`data-act="model" data-i="${R.model}"`})}</div>`+
+  `<div class="guide-label">Documentos a preparar (marcar cada um)</div>`+checks+
+  `<p class="guide-note">Sugestão a confirmar no ${R.entity}. A submissão faz-se fora da aplicação. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`}}
 };
 
 function renderGuide(){
@@ -2446,7 +2457,7 @@ function renderGuide(){
  const back=guideHistory.length?`<button type="button" class="guide-back" data-act="back">${ic('arrowBack',14)} Voltar</button>`:'';
  const restart=guide.screen!=='type'?`<button type="button" class="guide-link" data-act="restart">Recomeçar</button>`:'';
  const v=(GUIDE_VIEWS[guide.screen]||GUIDE_VIEWS.type)();
- el.innerHTML=`<div class="guide-top"><div class="guide-steps" aria-label="Passos">${steps}</div><div class="guide-actions">${back}${restart}</div></div><h2 class="guide-title">${v.title}</h2><p class="sub guide-sub">${escapeModelText(v.sub)}</p>${v.body}`;
+ el.innerHTML=`<div class="guide-top"><div class="guide-steps" aria-label="Passos">${steps}</div><div class="guide-actions">${back}${restart}</div></div><h2 class="guide-title">${v.title}</h2>${v.sub?`<p class="sub guide-sub">${escapeModelText(v.sub)}</p>`:''}${v.body}`;
 }
 
 function guideShowModel(index){
@@ -2469,13 +2480,16 @@ document.getElementById('guideFlow')?.addEventListener('click',e=>{
   case 'back':return guideBackStep();
   case 'restart':return guideRestart();
   case 'pick-type':return guideNext({type:el.dataset.key,family:null,cls:null,group:null,example:null,answers:{},checks:{},screen:el.dataset.key==='Marcas'?'family':'group'});
-  case 'pick-family':return guideNext({family:Number(el.dataset.i),screen:'classes'});
+  case 'pick-family':return guideNext({family:Number(el.dataset.i),cls:null,screen:'classes'});
   case 'pick-class':return guideNext({cls:Number(el.dataset.n),example:null,screen:'examples'});
   case 'pick-group':return guideNext({group:Number(el.dataset.i),example:null,screen:'examples'});
   case 'pick-example':return guideNext({example:Number(el.dataset.i),answers:{},screen:guide.type==='Marcas'?'questions':'result'});
-  case 'answer':guide.answers[el.dataset.q]=Number(el.dataset.v);return renderGuide();
-  case 'to-result':return guideNext({screen:'result'});
-  case 'check':{const i=el.dataset.i;guide.checks[i]=!guide.checks[i];return renderGuide()}
+  case 'answer':{
+   guide.answers[el.dataset.q]=Number(el.dataset.v);renderGuide();
+   // ao responder às três perguntas, avança sozinho para o resultado (sem botão)
+   if(GUIDE_QUESTIONS.every(q=>guide.answers[q.id]!==undefined)){clearTimeout(guideTimer);guideTimer=setTimeout(()=>{if(guide.screen==='questions')guideNext({screen:'result'})},350)}
+   return;}
+  case 'check':{const i=el.dataset.i;const cur=guide.checks[i]!==undefined?!!guide.checks[i]:Number(i)<2;guide.checks[i]=!cur;return renderGuide()}
   case 'model':return guideShowModel(Number(el.dataset.i));
  }
 });
