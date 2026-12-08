@@ -714,6 +714,9 @@ html[data-theme="dark"] .filled-examples-cta{background:linear-gradient(135deg,#
 #page-chat .chat-header{grid-template-columns:minmax(0,1fr) 128px}
 #page-chat .chat-header,#page-chat .chat-compose{flex:0 0 auto}
 #page-chat .chat-messages{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:14px 12px;gap:11px}
+/* Margem lateral de 5 px: cartão e contentor das mensagens ficam a 5 px de cada lado do ecrã. */
+#page-chat .chat-card{margin-left:-11px;margin-right:-11px}
+#page-chat .chat-messages{margin-left:-17px;margin-right:-17px}
 }
 </style>
 <style id="loading-proportional-75">
@@ -1891,7 +1894,7 @@ document.getElementById('chatForm').addEventListener('submit',event=>{event.prev
 const VOICE_LANG='pt-PT';
 const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 const TTS_OK=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
-let voiceRec=null,voiceListening=false,voiceReadAloud=false,voiceNoteTimer=null;
+let voiceRec=null,voiceListening=false,voiceReadAloud=false,voiceNoteTimer=null,voiceSession=null,voiceSilenceTimer=null;
 try{voiceReadAloud=localStorage.getItem('piReadAloud')==='1'}catch(e){}
 const VOICE_ICONS={mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',volume:'<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',mute:'<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m23 9-6 6"/><path d="m17 9 6 6"/>'};
 function voiceSvg(name){return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VOICE_ICONS[name]}</svg>`}
@@ -1904,6 +1907,7 @@ function speakText(text){
  if(!TTS_OK||!voiceReadAloud)return;
  const clean=chatPlainText(text).replace(/\s+/g,' ').trim();
  if(!clean)return;
+ micAbort('Microfone desativado enquanto o assistente responde.');
  stopSpeaking();
  const parts=clean.match(/[^.!?…]+[.!?…]*/g)||[clean];
  const voice=pickPtVoice();
@@ -1918,21 +1922,74 @@ function toggleReadAloud(){
  setReadState();
  voiceNote(voiceReadAloud?'Leitura das respostas ativada.':'Leitura das respostas desativada.',true);
 }
+const MIC_SILENCE_MS=1800;
+function voiceSessionEnd(s){
+ if(s.done)return;s.done=true;
+ clearTimeout(voiceSilenceTimer);
+ if(voiceSession===s){voiceSession=null;voiceRec=null;voiceListening=false}
+ setMicState(false);
+}
+function micFinish(s,submit){
+ if(s.done)return;
+ voiceSessionEnd(s);
+ if(!submit||s.failed)return;
+ const text=[s.base,s.finalText.trim()].filter(Boolean).join(' ');
+ if(!text){voiceNote('Não ouvi nada. Tente novamente.',true);return}
+ voiceNote('');
+ document.getElementById('chatInput').value=text;
+ submitChat(text);
+}
+function micStop(){
+ // Utilizador parou de falar (silêncio) ou carregou no microfone: termina e envia o que foi dito.
+ const s=voiceSession;if(!s||s.done||s.stopping)return;
+ s.stopping=true;clearTimeout(voiceSilenceTimer);
+ try{s.rec.stop()}catch(e){}
+ setTimeout(()=>micFinish(s,true),1500); // segurança: se o navegador não disparar onend
+}
+function micAbort(reason){
+ // Assistente a falar: o microfone não fica ativo e o que foi ouvido não é enviado.
+ const s=voiceSession;if(!s||s.done)return;
+ s.discard=true;s.stopping=true;clearTimeout(voiceSilenceTimer);
+ try{s.rec.abort()}catch(e){}
+ voiceSessionEnd(s);
+ if(reason)voiceNote(reason,true);
+}
+function micSpawn(s){
+ const input=document.getElementById('chatInput');
+ const rec=new SpeechRec();
+ rec.lang=VOICE_LANG;rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+ s.rec=rec;voiceRec=rec;
+ rec.onresult=e=>{
+  let interim='';
+  for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)s.finalText+=r[0].transcript+' ';else interim+=r[0].transcript}
+  input.value=[s.base,s.finalText.trim(),interim.trim()].filter(Boolean).join(' ');
+  if((s.finalText+interim).trim()){clearTimeout(voiceSilenceTimer);voiceSilenceTimer=setTimeout(micStop,MIC_SILENCE_MS)}
+ };
+ rec.onerror=e=>{
+  if(e.error==='aborted'||s.discard)return;
+  s.failed=true;
+  const msgs={'no-speech':'Não ouvi nada. Tente novamente.','audio-capture':'Não encontrei microfone.','not-allowed':'Permissão do microfone negada no navegador.','service-not-allowed':'Permissão do microfone negada no navegador.','network':'Sem ligação ao serviço de voz do navegador.'};
+  voiceNote(msgs[e.error]||'Não foi possível usar o microfone.',true);
+ };
+ rec.onend=()=>{
+  if(s.done)return;
+  if(s.discard){micFinish(s,false);return}
+  if(s.stopping||s.failed){micFinish(s,!s.failed);return}
+  // O navegador pode encerrar a sessão sozinho (pausas no Android/Chrome): recomeça enquanto o utilizador não parou.
+  if(s.restarts<10){s.restarts++;try{micSpawn(s);return}catch(err){}}
+  micFinish(s,true);
+ };
+ rec.start();
+}
 function toggleMic(){
  if(!SpeechRec)return;
- if(voiceListening){if(voiceRec)voiceRec.stop();return}
+ if(voiceSession){micStop();return}
  if(chatBusy){voiceNote('Aguarde a resposta anterior.',true);return}
- stopSpeaking();
- const input=document.getElementById('chatInput');
- const base=input.value.trim();
- let finalText='',failed=false;
- const rec=new SpeechRec();
- rec.lang=VOICE_LANG;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
- rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)finalText+=r[0].transcript+' ';else interim+=r[0].transcript}input.value=[base,finalText.trim(),interim.trim()].filter(Boolean).join(' ')};
- rec.onerror=e=>{failed=true;const msgs={'no-speech':'Não ouvi nada. Tente novamente.','audio-capture':'Não encontrei microfone.','not-allowed':'Permissão do microfone negada no navegador.','service-not-allowed':'Permissão do microfone negada no navegador.','network':'Sem ligação ao serviço de voz do navegador.'};voiceNote(msgs[e.error]||'Não foi possível usar o microfone.',true)};
- rec.onend=()=>{voiceListening=false;voiceRec=null;setMicState(false);if(failed)return;const text=[base,finalText.trim()].filter(Boolean).join(' ');if(!text){voiceNote('Não ouvi nada. Tente novamente.',true);return}voiceNote('');input.value=text;submitChat(text)};
- try{rec.start()}catch(err){voiceNote('Não foi possível iniciar o microfone.',true);return}
- voiceRec=rec;voiceListening=true;setMicState(true);voiceNote('A ouvir… clique de novo para parar.');
+ stopSpeaking(); // o utilizador toma a palavra: o assistente deixa de falar
+ const s={base:document.getElementById('chatInput').value.trim(),finalText:'',failed:false,stopping:false,discard:false,done:false,restarts:0,rec:null};
+ voiceSession=s;voiceListening=true;
+ try{micSpawn(s)}catch(err){voiceSessionEnd(s);voiceNote('Não foi possível iniciar o microfone.',true);return}
+ setMicState(true);voiceNote('A ouvir… pare de falar para enviar, ou clique no microfone.');
 }
 (function initVoice(){
  const mic=document.getElementById('micBtn'),spk=document.getElementById('speakBtn');
