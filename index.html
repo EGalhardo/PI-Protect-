@@ -333,6 +333,9 @@ body,.main,.content{background:#FFFFFF;color:#17243A}
 @media(max-width:700px){#profileTopAvatar{width:36px!important;height:36px!important}}
 html:not([data-theme="dark"]) #profileTopAvatar{background:#FFFFFF!important;border:1px solid #D8E0EB}
 #profileGreeting{font-size:9px;font-weight:600;line-height:1.1}
+/* Barra superior: avatar alinhado ao centro do botão de tema; nome por baixo sem alterar a altura */
+button.top-profile{height:37px;justify-content:center;gap:0;min-width:37px}
+#profileGreeting{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:1px;white-space:nowrap}
 #page-chat .chat-header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 16px;min-width:0}
 .chat-header-identity{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0}
 .chat-header-identity .assistant-title{min-width:0}
@@ -1126,7 +1129,7 @@ html[data-theme="dark"] .feature-viewport{border-color:#17375E}
   </div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="mobile-logo"><img class="brand-logo" data-brand-logo alt="Protect IP — Protege Seu Futuro!"></div><div class="crumb">Área pessoal <span style="padding:0 7px;color:#c4cbc5">/</span> <b id="crumbName">Início</b></div><div class="top-actions"><button class="icon-button" title="Microfone" aria-label="Microfone" onclick="micTopClick()" id="micTop"></button><button class="icon-button theme-toggle" id="themeToggle" type="button" title="Activar modo escuro" aria-label="Activar modo escuro" aria-pressed="false"></button><div class="top-profile-wrap"><button class="top-profile" id="profileMenuButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="profileMenu" title="Conta"><div class="avatar" id="profileTopAvatar" style="width:32px;height:32px"></div><span id="profileGreeting">Oi</span></button><div class="profile-menu" id="profileMenu" role="menu" hidden><button class="profile-menu-item" type="button" role="menuitem" data-profile-action="profile">Perfil</button><button class="profile-menu-item profile-menu-logout" type="button" role="menuitem" data-profile-action="logout">LogOut</button></div></div></div></header>
+  <header class="topbar"><div class="mobile-logo"><img class="brand-logo" data-brand-logo alt="Protect IP — Protege Seu Futuro!"></div><div class="crumb">Área pessoal <span style="padding:0 7px;color:#c4cbc5">/</span> <b id="crumbName">Início</b></div><div class="top-actions"><button class="icon-button theme-toggle" id="themeToggle" type="button" title="Activar modo escuro" aria-label="Activar modo escuro" aria-pressed="false"></button><div class="top-profile-wrap"><button class="top-profile" id="profileMenuButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="profileMenu" title="Conta"><div class="avatar" id="profileTopAvatar" style="width:32px;height:32px"></div><span id="profileGreeting">Oi</span></button><div class="profile-menu" id="profileMenu" role="menu" hidden><button class="profile-menu-item" type="button" role="menuitem" data-profile-action="profile">Perfil</button><button class="profile-menu-item profile-menu-logout" type="button" role="menuitem" data-profile-action="logout">LogOut</button></div></div></div></header>
   <div class="content">
     <section class="page active" id="page-home">
       <div class="page-head"><div><h1>Visão geral</h1><p class="sub">Acompanhe os seus activos, documentos e próximos passos.</p></div></div>
