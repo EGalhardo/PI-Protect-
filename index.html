@@ -920,6 +920,12 @@ html[data-theme="dark"] .tut-cta{background:#1E4C8A;border-color:rgba(255,255,25
 .browse-detail-examples .browse-info{flex:none;min-height:0;padding:12px 14px}
 .browse-detail-examples .browse-info h3{min-height:0;-webkit-line-clamp:2}
 html[data-theme="dark"] .browse-detail-summary{background:#142D52!important;background-image:none!important}
+/* Modo escuro: sem fundos brancos (botões, avisos e vídeo) — fundo #040D1F */
+html[data-theme="dark"] :is(.feature-cta,.feature-pause,.browse-back,.tut-play,.tut-close,.auth-notice){background:#040D1F!important;border-color:#17375E!important;color:#E7EEF8!important}
+html[data-theme="dark"] :is(.feature-cta,.feature-pause,.browse-back,.tut-play,.tut-close,.auth-notice):hover{background:#040D1F!important}
+html[data-theme="dark"] .feature-cta *{color:#E7EEF8!important}
+html[data-theme="dark"] .tut-play:before{border-color:transparent transparent transparent #E7EEF8!important}
+html[data-theme="dark"] :is(.actual-form-frame,.source-frame){background:#040D1F!important}
 </style>
 <style id="inicio-destaque-borda">
 /* Início: borda cinzenta fina no contentor das imagens de destaque (claro e escuro). */
