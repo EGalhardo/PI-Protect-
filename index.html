@@ -1483,9 +1483,7 @@ let chatBusy=false;
 let formModelState=null;
 const welcomeMessage='Olá! Eu sou o teu assistente de Propriedade Intelectual e estou aqui para te ajudar a proteger as ideias do teu projeto. Descreve-me o teu projeto: o que faz, como funciona, se tem nome ou logótipo e se já o divulgaste ou vendeste. Com essa descrição, analiso que activos de PI podes proteger e quais os formulários do IAPI ou do SENADIAC que te podem interessar. As respostas são orientativas e não substituem a confirmação do IAPI ou do SENADIAC.';
 const MODEL_FORMS=[
- {id:'registo_marca',re:/Pedido de Registo de marca/i,label:'Pedido de Registo de marca (IAPI)'},
- {id:'busca_marca',re:/Pedido de Exame de Anterioridade/i,label:'Pedido de Exame de Anterioridade (IAPI)'},
- {id:'obra_senadiac',re:/Requerimento para o Registo de Obras Intelectuais/i,label:'Requerimento de Obras Intelectuais (SENADIAC)'}
+ {id:'busca_marca',re:/Pedido de Exame de Anterioridade/i,label:'Pedido de Exame de Anterioridade (IAPI)'}
 ];
 function attachFormButtons(wrap,text){
   const found=MODEL_FORMS.filter(f=>f.re.test(text));
