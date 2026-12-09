@@ -917,6 +917,7 @@ html[data-theme="dark"] .tut-cta{background:#1E4C8A;border-color:rgba(255,255,25
 .tut-headtext span{display:block;font-size:12px;color:#C3CEDD;margin-top:3px}
 .tut-x{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;cursor:pointer;flex:none}
 .tut-screen{position:relative;background:#000;aspect-ratio:16/9;min-height:200px}
+.tut-frame{position:absolute;inset:0;width:100%;height:100%;border:0}
 .tut-placeholder{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:min(460px,90%);text-align:center}
 .tut-placeholder strong{display:block;font-size:16px;margin-bottom:6px;color:#fff}
 .tut-placeholder p{margin:0;font-size:13px;color:#C3CEDD;line-height:1.5}
@@ -1236,6 +1237,7 @@ html[data-theme="dark"] .gp .gp-n{background:#E7EEF8!important;color:#040D1F!imp
       <button class="tut-x" type="button" id="tutCloseX" aria-label="Fechar vídeo" onclick="closeTutorial()">×</button>
     </div>
     <div class="tut-screen">
+      <iframe class="tut-frame" id="tutFrame" title="Vídeo do tutorial" allow="autoplay; fullscreen" allowfullscreen style="display:none"></iframe>
       <div class="tut-placeholder">
         <strong>Vídeo em produção</strong>
         <p>Este tutorial ainda não foi gravado. Quando for publicado, o vídeo aparece aqui.</p>
@@ -1285,7 +1287,7 @@ let savedTheme='light';try{savedTheme=localStorage.getItem('protectIpTheme')==='
 applyTheme(savedTheme);
 themeToggle?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(next);try{localStorage.setItem('protectIpTheme',next)}catch(e){}});
 // Vídeos tutoriais: a lista fica vazia até haver vídeos publicados (TUTORIAL_VIDEOS: {title, summary, url}).
-const TUTORIAL_VIDEOS=[{id:"registo",mark:"Registo de Marca",source:"IAPI",title:"Registo de Marca",summary:"Preenchimento do requerimento de registo de marca: requerente, sinal, classe e lista de produtos ou servi\u00e7os.",duration:"\u2248 2:00",label:"Tutorial #1",status:"Em produção"},{id:"busca",mark:"Exame de Anterioridade",source:"IAPI",title:"Pedido de Exame de Anterioridade de Busca",summary:"Como pedir a busca de anterioridade antes do registo, com os dados do sinal e do requerente.",duration:"\u2248 2:00",label:"Tutorial #2",status:"Em produção"},{id:"averbamento",mark:"Averbamento",source:"IAPI",title:"Pedido de Averbamento ou Altera\u00e7\u00e3o",summary:"Como pedir a altera\u00e7\u00e3o de dados de um registo existente: titular, morada ou representante.",duration:"\u2248 2:00",label:"Tutorial #3",status:"Em produção"},{id:"juncao",mark:"Jun\u00e7\u00e3o de Documentos",source:"IAPI",title:"Pedido de Jun\u00e7\u00e3o de Documentos",summary:"Como anexar documentos a um processo j\u00e1 aberto, com o n\u00famero do processo e a lista dos documentos juntos.",duration:"\u2248 1:30",label:"Tutorial #4",status:"Em produção"},{id:"obras",mark:"Obras Intelectuais",source:"SENADIAC",title:"Requerimento de Registo de Obras Intelectuais",summary:"Preenchimento do requerimento SENADIAC para o registo de obras liter\u00e1rias, art\u00edsticas e cient\u00edficas.",duration:"\u2248 2:00",label:"Tutorial #5",status:"Em produção"},{id:"criacao",mark:"Dep\u00f3sito de Cria\u00e7\u00f5es",source:"IAPI",title:"Dep\u00f3sito de Cria\u00e7\u00f5es e Inova\u00e7\u00f5es Industriais",summary:"Como preencher o formul\u00e1rio de dep\u00f3sito de patentes, modelos de utilidade, modelos e desenhos industriais.",duration:"\u2248 2:00",label:"Tutorial #6",status:"Em produção"}];
+const TUTORIAL_VIDEOS=[{id:"registo",url:"https://drive.google.com/file/d/1dpvqcpuIp3RDZEDoo1shbZ3C8UzRqywI/view?usp=sharing",mark:"Registo de Marca",source:"IAPI",title:"Registo de Marca",summary:"Preenchimento do requerimento de registo de marca: requerente, sinal, classe e lista de produtos ou servi\u00e7os.",duration:"\u2248 2:00",label:"Tutorial #1",status:"Em produção"},{id:"busca",url:"https://drive.google.com/file/d/1YX8yBLUWXhEKa-fKrmjvHkZ3YK5cLMNd/view?usp=sharing",mark:"Exame de Anterioridade",source:"IAPI",title:"Pedido de Exame de Anterioridade de Busca",summary:"Como pedir a busca de anterioridade antes do registo, com os dados do sinal e do requerente.",duration:"\u2248 2:00",label:"Tutorial #2",status:"Em produção"},{id:"averbamento",url:"https://drive.google.com/file/d/1bdebvgx7_W1q6SNTEgWqR6GtzUx1pXU1/view?usp=sharing",mark:"Averbamento",source:"IAPI",title:"Pedido de Averbamento ou Altera\u00e7\u00e3o",summary:"Como pedir a altera\u00e7\u00e3o de dados de um registo existente: titular, morada ou representante.",duration:"\u2248 2:00",label:"Tutorial #3",status:"Em produção"},{id:"juncao",url:"https://drive.google.com/file/d/1M9byuiLWt4i1ftY7s3j8B46bRrf5uLxC/view?usp=sharing",mark:"Jun\u00e7\u00e3o de Documentos",source:"IAPI",title:"Pedido de Jun\u00e7\u00e3o de Documentos",summary:"Como anexar documentos a um processo j\u00e1 aberto, com o n\u00famero do processo e a lista dos documentos juntos.",duration:"\u2248 1:30",label:"Tutorial #4",status:"Em produção"},{id:"obras",url:"https://drive.google.com/file/d/1G1xK5Xg9XR5ip3yfHhaadeo3M0_ze-XL/view?usp=sharing",mark:"Obras Intelectuais",source:"SENADIAC",title:"Requerimento de Registo de Obras Intelectuais",summary:"Preenchimento do requerimento SENADIAC para o registo de obras liter\u00e1rias, art\u00edsticas e cient\u00edficas.",duration:"\u2248 2:00",label:"Tutorial #5",status:"Em produção"},{id:"criacao",url:"https://drive.google.com/file/d/13yx4UrE_5nbAWVyGzoUkus_skP-gUIaj/view?usp=sharing",mark:"Dep\u00f3sito de Cria\u00e7\u00f5es",source:"IAPI",title:"Dep\u00f3sito de Cria\u00e7\u00f5es e Inova\u00e7\u00f5es Industriais",summary:"Como preencher o formul\u00e1rio de dep\u00f3sito de patentes, modelos de utilidade, modelos e desenhos industriais.",duration:"\u2248 2:00",label:"Tutorial #6",status:"Em produção"}];
 const TUT_CLOCK='<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="M6 3v3l2 1"/></svg>';
 const TUT_SHIELD='<svg width="34" height="38" viewBox="0 0 42 48" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M21 3 L39 9 V23 C39 35 30 42 21 46 C12 42 3 35 3 23 V9 Z"/><circle cx="21" cy="20" r="6"/><path d="M18 27h6"/></svg>';
 let tutTrigger=null;
@@ -1309,12 +1311,20 @@ function openTutorial(id){
   document.getElementById('tutTitle').textContent='TUTORIAL • '+v.title.toUpperCase();
   document.getElementById('tutSub').textContent=v.summary;
   document.getElementById('tutTime').textContent='00:00 / '+v.duration.replace('≈ ','');
+  const fr=document.getElementById('tutFrame');
+  const ph=document.querySelector('#tutOverlay .tut-placeholder');
+  const bp=document.querySelector('#tutOverlay .tut-bigplay');
+  const pl=document.querySelector('#tutOverlay .tut-play');
+  const fid=v.url?(v.url.match(/\/d\/([A-Za-z0-9_-]+)/)||[])[1]:'';
+  if(fid){fr.src='https://drive.google.com/file/d/'+fid+'/preview';fr.style.display='block';ph.style.display='none';bp.style.display='none';pl.style.display='none'}
+  else{fr.removeAttribute('src');fr.style.display='none';ph.style.display='';bp.style.display='';pl.style.display=''}
   document.getElementById('tutOverlay').hidden=false;
   document.getElementById('tutCloseX').focus();
 }
 function closeTutorial(){
   const o=document.getElementById('tutOverlay');if(!o||o.hidden)return;
   o.hidden=true;
+  const fr=document.getElementById('tutFrame');if(fr)fr.removeAttribute('src');
   if(tutTrigger&&tutTrigger.focus)tutTrigger.focus();
   tutTrigger=null;
 }
