@@ -2751,30 +2751,86 @@ renderGuide();
 </script>
 
 <script>
-/* Língua da aplicação: menu do globo. A escolha fica guardada; a tradução dos textos é um passo seguinte. */
+/* Língua da aplicação. O português é o texto de origem. Um dicionário por língua (I18N) substitui os textos
+   de toda a página, incluindo os criados depois pelo JavaScript. Sem tradução, o texto fica em português. */
 (()=>{
 const LANGS=[['pt','Português'],['umb','Umbundu'],['kmb','Kimbundu'],['kon','Kikongo'],['cok','Chócue (Tchokwe)'],['nhn','Nhaneca-Humbi'],['ngg','Ganguela (Ngangela)'],['kwn','Kwanyama'],['mbu','Mbunda'],['fio','Fiote'],['lue','Luvale'],['son','Songo'],['her','Herero']];
+const I18N={pt:{},umb:{},kmb:{},kon:{},cok:{},nhn:{},ngg:{},kwn:{},mbu:{},fio:{},lue:{},son:{},her:{}};
+const ATTRS=['title','aria-label','placeholder'];
+const SKIP=/^(SCRIPT|STYLE|TEXTAREA)$/;
+const textMap=new WeakMap(),attrMap=new WeakMap();
 const btn=document.getElementById('langToggle'),menu=document.getElementById('langMenu');
-if(!btn||!menu)return;
-btn.innerHTML=ic('globe');
 let current=localStorage.getItem('pi_lang')||'pt';
 if(!LANGS.some(l=>l[0]===current))current='pt';
+
+function translate(src,lang){
+  const d=I18N[lang]||{};const key=src.trim();
+  if(!key||!Object.prototype.hasOwnProperty.call(d,key))return src;
+  return src.replace(key,d[key]);
+}
+function applyText(node,lang){
+  const e=textMap.get(node),cur=node.nodeValue;
+  const src=(e&&cur===e.tr)?e.src:cur;
+  const tr=lang==='pt'?src:translate(src,lang);
+  if(tr!==cur)node.nodeValue=tr;
+  textMap.set(node,{src,tr});
+}
+function applyAttr(el,name,lang){
+  const v=el.getAttribute(name);if(v==null)return;
+  let m=attrMap.get(el);if(!m){m={};attrMap.set(el,m)}
+  const e=m[name];
+  const src=(e&&v===e.tr)?e.src:v;
+  const tr=lang==='pt'?src:translate(src,lang);
+  if(tr!==v)el.setAttribute(name,tr);
+  m[name]={src,tr};
+}
+function applyAll(root,lang){
+  const skip=n=>SKIP.test(n.nodeType===1?n.tagName:(n.parentElement?n.parentElement.tagName:''));
+  const handle=n=>{
+    if(n.nodeType===3){if(!skip(n))applyText(n,lang);return}
+    if(n.nodeType===1&&!SKIP.test(n.tagName))ATTRS.forEach(a=>{if(n.hasAttribute(a))applyAttr(n,a,lang)});
+  };
+  handle(root);
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+  let n;while((n=tw.nextNode()))handle(n);
+}
+const observer=new MutationObserver(muts=>{
+  const roots=new Set();
+  muts.forEach(m=>{
+    if(m.type==='childList')m.addedNodes.forEach(n=>roots.add(n));
+    else if(m.type==='attributes')roots.add(m.target);
+  });
+  roots.forEach(r=>{if(r.isConnected)applyAll(r,current)});
+});
+observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:ATTRS});
+
+function hasTranslations(lang){return lang!=='pt'&&Object.keys(I18N[lang]||{}).length>0}
 function paint(){
   const items=LANGS.map(([c,n])=>`<button type="button" class="profile-menu-item lang-menu-item" role="menuitemradio" aria-checked="${c===current}" data-lang="${c}">${n}</button>`).join('');
   menu.innerHTML='<div class="lang-menu-note">Línguas maternas de Angola. Lista a confirmar.</div>'+items;
 }
 function setOpen(open){menu.hidden=!open;btn.setAttribute('aria-expanded',String(open))}
+function setLang(code){
+  current=code;localStorage.setItem('pi_lang',code);
+  applyAll(document.body,current);
+  paint();
+}
+btn.innerHTML=ic('globe');
+paint();
+applyAll(document.body,current);
 btn.addEventListener('click',e=>{e.stopPropagation();setOpen(menu.hidden)});
 menu.addEventListener('click',e=>{
   const item=e.target.closest('[data-lang]');if(!item)return;
-  current=item.dataset.lang;localStorage.setItem('pi_lang',current);paint();setOpen(false);
-  const name=LANGS.find(l=>l[0]===current)[1];
-  notify(current==='pt'?'Português selecionado.':name+' selecionado. Os textos da aplicação mantêm-se em português até à tradução.');
+  const code=item.dataset.lang;setLang(code);setOpen(false);
+  const name=LANGS.find(l=>l[0]===code)[1];
+  if(code==='pt')notify('Português selecionado.');
+  else if(hasTranslations(code))notify(name+' aplicado.');
+  else notify(name+' selecionado. A tradução está em revisão; os textos mantêm-se em português.');
   btn.focus();
 });
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('.lang-wrap'))setOpen(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){setOpen(false);btn.focus()}});
-paint();
+window.piI18n={I18N,setLang,applyAll,get current(){return current}};
 })();
 </script>
 </body></html>
