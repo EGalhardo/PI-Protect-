@@ -933,6 +933,23 @@ html[data-theme="dark"] .tut-cta{background:#1E4C8A;border-color:rgba(255,255,25
 .tut-brand{font-size:12px;font-weight:700;color:#E7EEF8;margin-left:auto}
 .tut-close{background:#fff;color:#0B1F46;border:0;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
 @media(max-width:700px){.video-grid{grid-template-columns:1fr}.tut-brand{display:none}.tut-bigplay{width:64px;height:64px}}
+@media(max-width:700px){
+.tut-overlay{padding:0}
+.tut-modal{width:100%;max-height:100%;border-radius:0;border:0;display:flex;flex-direction:column;overflow:auto}
+.tut-head{padding:10px 12px;gap:10px;flex:none}
+.tut-ico{width:36px;height:36px;border-radius:11px}
+.tut-headtext{min-width:0}
+.tut-headtext strong{font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tut-headtext span{display:none}
+.tut-x{width:36px;height:36px;font-size:19px}
+.tut-screen{flex:0 0 auto;width:100%;aspect-ratio:16/9;min-height:0;max-height:62vh;background:#000}
+.tut-frame{position:absolute;inset:0;width:100%;height:100%;border:0}
+.tut-placeholder{top:16px}
+.tut-ctrl{flex:none;padding:10px 12px;gap:8px}
+.tut-time{font-size:11px}
+.tut-bar{min-width:50px}
+.tut-close{padding:9px 12px}
+}
 </style>
 <style id="procurar-detalhe-harmonia">
 /* Procurar, ficha de classe: sem painéis de confirmação e orientação; exemplos mais compactos. */
@@ -1251,7 +1268,7 @@ html[data-theme="dark"] .gp .gp-n{background:#E7EEF8!important;color:#040D1F!imp
       <div class="tut-bar" aria-hidden="true"></div>
       <button class="tut-ib" type="button" aria-label="Som" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
       <span class="tut-brand">PI Protect</span>
-      <button class="tut-ib" type="button" aria-label="Ecrã inteiro" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+      <button class="tut-ib" type="button" aria-label="Ecrã inteiro" onclick="tutFullscreen()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
       <button class="tut-close" type="button" onclick="closeTutorial()">Fechar vídeo</button>
     </div>
   </div>
@@ -1330,6 +1347,11 @@ function closeTutorial(){
 }
 function tutPlay(){notify('Este vídeo ainda não está disponível.')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTutorial()});
+function tutFullscreen(){
+  const f=document.getElementById('tutFrame');if(!f||f.style.display==='none')return;
+  const req=f.requestFullscreen||f.webkitRequestFullscreen;
+  if(req)req.call(f);
+}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='tutOverlay')closeTutorial()});
 
 function go(id){if(id==='videos')renderTutorialVideos();if(id==='discover'&&!browseInitialized){browseInitialized=true;renderBrowse()}if(id==='documents'&&!documentsInitialized){documentsInitialized=true;selectDocument(0)}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+id));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));const found=pages.find(p=>p[0]===id)||(id==='videos'?['videos','Vídeos tutoriais']:null);document.getElementById('crumbName').textContent=found?found[1]:'Início';window.dispatchEvent(new CustomEvent('app:pagechange',{detail:{page:id}}));const contentViewport=document.querySelector('.content');if(contentViewport)contentViewport.scrollTop=0;window.scrollTo({top:0,behavior:'smooth'})}
