@@ -2754,8 +2754,8 @@ renderGuide();
 /* Língua da aplicação. O português é o texto de origem. Um dicionário por língua (I18N) substitui os textos
    de toda a página, incluindo os criados depois pelo JavaScript. Sem tradução, o texto fica em português. */
 (()=>{
-const LANGS=[['pt','Português'],['umb','Umbundu'],['kmb','Kimbundu'],['kon','Kikongo'],['cok','Chócue (Tchokwe)'],['nhn','Nhaneca-Humbi'],['ngg','Ganguela (Ngangela)'],['kwn','Kwanyama'],['mbu','Mbunda'],['fio','Fiote'],['lue','Luvale'],['son','Songo'],['her','Herero']];
-const I18N={pt:{},umb:{},kmb:{},kon:{},cok:{},nhn:{},ngg:{},kwn:{},mbu:{},fio:{},lue:{},son:{},her:{}};
+const LANGS=[['pt','Português'],['en','English'],['fr','Français'],['es','Español'],['zh','中文'],['de','Deutsch']];
+const I18N={pt:{},en:{},fr:{},es:{},zh:{},de:{}};
 const ATTRS=['title','aria-label','placeholder'];
 const SKIP=/^(SCRIPT|STYLE|TEXTAREA)$/;
 const textMap=new WeakMap(),attrMap=new WeakMap();
@@ -2807,7 +2807,7 @@ observer.observe(document.body,{childList:true,subtree:true,attributes:true,attr
 function hasTranslations(lang){return lang!=='pt'&&Object.keys(I18N[lang]||{}).length>0}
 function paint(){
   const items=LANGS.map(([c,n])=>`<button type="button" class="profile-menu-item lang-menu-item" role="menuitemradio" aria-checked="${c===current}" data-lang="${c}">${n}</button>`).join('');
-  menu.innerHTML='<div class="lang-menu-note">Línguas maternas de Angola. Lista a confirmar.</div>'+items;
+  menu.innerHTML='<div class="lang-menu-note">Escolha o idioma da aplicação.</div>'+items;
 }
 function setOpen(open){menu.hidden=!open;btn.setAttribute('aria-expanded',String(open))}
 function setLang(code){
@@ -2825,7 +2825,7 @@ menu.addEventListener('click',e=>{
   const name=LANGS.find(l=>l[0]===code)[1];
   if(code==='pt')notify('Português selecionado.');
   else if(hasTranslations(code))notify(name+' aplicado.');
-  else notify(name+' selecionado. A tradução está em revisão; os textos mantêm-se em português.');
+  else notify(name+' selecionado. A tradução ainda não está disponível; os textos mantêm-se em português.');
   btn.focus();
 });
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('.lang-wrap'))setOpen(false)});
