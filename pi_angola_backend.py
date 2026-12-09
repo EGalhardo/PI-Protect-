@@ -26,6 +26,7 @@ from html import escape as _html_escape
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
+from starlette.responses import Response as RawResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -1210,6 +1211,79 @@ def auth_update_profile(body: ProfileIn, request: Request, response: Response) -
     if r.status_code not in (200, 204):
         raise HTTPException(status_code=400, detail="Não foi possível guardar o perfil. Tente novamente.")
     return {"ok": True, "profile": _load_profile(token, uid)}
+
+
+AVATAR_MAX_BYTES = 5 * 1024 * 1024
+AVATAR_BUCKET = "profile-avatars"
+
+
+def _detect_avatar_type(data: bytes) -> str | None:
+    """Confirma o tipo real da imagem pelos bytes iniciais (não confia só no cabeçalho)."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+@app.post("/api/auth/avatar")
+async def auth_upload_avatar(request: Request, response: Response) -> dict[str, Any]:
+    """Guarda a foto de perfil no bucket privado do próprio utilizador e grava o caminho em profiles.avatar_path."""
+    token, uid, _ = await run_in_threadpool(_require_user, request, response)
+    data = await request.body()
+    if not data:
+        raise HTTPException(status_code=400, detail="Nenhuma imagem recebida.")
+    if len(data) > AVATAR_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="A imagem deve ter no máximo 5 MB.")
+    ctype = _detect_avatar_type(data)
+    if not ctype:
+        raise HTTPException(status_code=415, detail="Envie uma imagem PNG, JPEG ou WEBP.")
+    object_path = f"{uid}/avatar"
+    try:
+        up = httpx.post(
+            f"{SUPABASE_URL}/storage/v1/object/{AVATAR_BUCKET}/{object_path}",
+            headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": f"Bearer {token}",
+                     "Content-Type": ctype, "x-upsert": "true", "cache-control": "no-cache"},
+            content=data, timeout=20,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Não foi possível guardar a foto. Tente novamente.")
+    if up.status_code not in (200, 201):
+        raise HTTPException(status_code=502, detail="Não foi possível guardar a foto. Tente novamente.")
+    r = _sb_request("PATCH", "/rest/v1/profiles", token=token, params={"id": f"eq.{uid}"},
+                    json_body={"avatar_path": object_path}, prefer="return=minimal")
+    if r.status_code not in (200, 204):
+        raise HTTPException(status_code=502, detail="A foto foi enviada, mas não foi associada ao perfil. Tente novamente.")
+    return {"ok": True, "avatarUrl": "/api/auth/avatar"}
+
+
+@app.get("/api/auth/avatar")
+def auth_get_avatar(request: Request, response: Response) -> Response:
+    """Devolve a foto do próprio utilizador, lida do bucket com o token dele (RLS)."""
+    token, uid, _ = _require_user(request, response)
+    profile = _load_profile(token, uid)
+    object_path = profile.get("avatarPath")
+    if not object_path or not str(object_path).startswith(f"{uid}/"):
+        raise HTTPException(status_code=404, detail="Sem foto de perfil.")
+    try:
+        dl = httpx.get(
+            f"{SUPABASE_URL}/storage/v1/object/authenticated/{AVATAR_BUCKET}/{object_path}",
+            headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": f"Bearer {token}"},
+            timeout=15,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Não foi possível carregar a foto.")
+    if dl.status_code != 200:
+        raise HTTPException(status_code=404, detail="Sem foto de perfil.")
+    ctype = dl.headers.get("content-type", "image/jpeg").split(";")[0]
+    if ctype not in ("image/jpeg", "image/png", "image/webp"):
+        ctype = _detect_avatar_type(dl.content) or "image/jpeg"
+    out = RawResponse(content=dl.content, media_type=ctype, headers={"Cache-Control": "private, max-age=300"})
+    for value in response.headers.getlist("set-cookie"):
+        out.headers.append("set-cookie", value)
+    return out
 
 
 @app.post("/api/auth/change-password")
