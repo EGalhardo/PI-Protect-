@@ -168,6 +168,8 @@ body,.main,.content{background:#FFFFFF;color:#17243A}
 .chat-messages{background:#FFFFFF}
 .msg .bubble{background:#F3F6FA;color:#17243A}
 .msg.user .bubble{background:#142D52;color:#FFFFFF}
+.msg .bubble{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg .bubble a{color:inherit;text-decoration:underline;font-weight:700}
 .msg .mini-avatar{background:#EAF0F7;color:#142D52}
 .send-btn:hover{background:#142D52}
 .chat-compose input:focus,.searchbox:focus-within{border-color:#315B91;box-shadow:none}
@@ -1589,8 +1591,27 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeFormModel();closeSourceModel()}});
 function chatPlainText(t){return String(t??'').replace(/\*\*([^*]+?)\*\*/g,'$1').replace(/__([^_]+?)__/g,'$1').replace(/`{3}[a-zA-Z]*\n?/g,'').replace(/`([^`]+)`/g,'$1').replace(/^\s{0,3}#{1,6}\s+/gm,'').replace(/^\s*[*+]\s+/gm,'• ').replace(/\*\*/g,'').replace(/\*([^*\n]+?)\*/g,'$1').replace(/\*/g,'')}
+function chatInlineClean(s){return String(s).replace(/`([^`]+)`/g,'$1').replace(/\*/g,'')}
+function renderBotText(el,t){
+  const src=String(t??'').replace(/\r\n?/g,'\n').replace(/`{3}[a-zA-Z]*\n?/g,'');
+  el.textContent='';
+  const lines=src.split('\n');
+  lines.forEach((raw,idx)=>{
+    const line=raw.replace(/^\s{0,3}#{1,6}\s+/,'').replace(/^\s*[-*+•]\s+/,'• ');
+    const re=/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+?)\*\*|__([^_]+?)__/g;
+    let last=0,m;
+    while((m=re.exec(line))){
+      if(m.index>last)el.appendChild(document.createTextNode(chatInlineClean(line.slice(last,m.index))));
+      if(m[1]!==undefined){const a=document.createElement('a');a.href=m[2];a.target='_blank';a.rel='noopener noreferrer';a.textContent=m[1].replace(/^\+\+|\+\+$/g,'');el.appendChild(a)}
+      else{const st=document.createElement('strong');st.textContent=m[3]!==undefined?m[3]:m[4];el.appendChild(st)}
+      last=re.lastIndex;
+    }
+    if(last<line.length)el.appendChild(document.createTextNode(chatInlineClean(line.slice(last))));
+    if(idx<lines.length-1)el.appendChild(document.createTextNode('\n'));
+  });
+}
 function chatLoaderHtml(){return '<span class="chat-loader" role="status" aria-live="polite"><span class="chat-spinner" aria-hidden="true"></span><span class="sr-only">A responder…</span></span>'}
-function addMessage(who,text){const wrap=document.createElement('div');wrap.className='msg '+(who==='user'?'user':'');wrap.innerHTML=`${who==='bot'?`<span class="mini-avatar">${ic('spark',13)}</span>`:''}<div class="bubble"></div>`;wrap.querySelector('.bubble').textContent=who==='bot'?chatPlainText(text):text;if(who==='bot')attachFormButtons(wrap,text);document.getElementById('messages').appendChild(wrap);wrap.scrollIntoView({block:'end',behavior:'smooth'});return wrap}
+function addMessage(who,text){const wrap=document.createElement('div');wrap.className='msg '+(who==='user'?'user':'');wrap.innerHTML=`${who==='bot'?`<span class="mini-avatar">${ic('spark',13)}</span>`:''}<div class="bubble"></div>`;const bubble=wrap.querySelector('.bubble');if(who==='bot')renderBotText(bubble,text);else bubble.textContent=text;if(who==='bot')attachFormButtons(wrap,text);document.getElementById('messages').appendChild(wrap);wrap.scrollIntoView({block:'end',behavior:'smooth'});return wrap}
 function showWelcome(){const box=document.getElementById('messages');box.replaceChildren();addMessage('bot',welcomeMessage)}
 function sessionExpired(){notify('A sua sessão expirou. Inicie sessão novamente.');setTimeout(()=>location.reload(),1500)}
 async function initChatForAccount(){conversations=[];chatSessionId=newSessionId();try{const r=await fetch('/api/conversations',{credentials:'same-origin'});if(r.status===401)return sessionExpired();const data=r.ok?await r.json():{conversations:[]};conversations=(Array.isArray(data.conversations)?data.conversations:[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),title:c.title||'Nova conversa',updatedAt:Date.parse(c.updatedAt)||Date.now(),hasMessages:true}));const count=document.getElementById('profileConversationCount');if(count)count.textContent=String(conversations.length);if(conversations.length)chatSessionId=conversations[0].id}catch(e){}ensureConversation(chatSessionId);renderConversationList();loadConversation(chatSessionId)}
