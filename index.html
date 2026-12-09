@@ -170,6 +170,8 @@ body,.main,.content{background:#FFFFFF;color:#17243A}
 .msg.user .bubble{background:#142D52;color:#FFFFFF}
 .msg .bubble{white-space:pre-wrap;overflow-wrap:anywhere}
 .msg .bubble a{color:inherit;text-decoration:underline;font-weight:700}
+.msg-col{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%}
+.msg-col .form-model-actions{margin-top:8px}
 .msg .mini-avatar{background:#EAF0F7;color:#142D52}
 .send-btn:hover{background:#142D52}
 .chat-compose input:focus,.searchbox:focus-within{border-color:#315B91;box-shadow:none}
@@ -1542,7 +1544,9 @@ function attachFormButtons(wrap,text){
   if(!found.length)return;
   const bar=document.createElement('div');bar.className='form-model-actions';
   found.forEach(f=>{const b=document.createElement('button');b.type='button';b.className='form-model-chip';b.dataset.formId=f.id;b.textContent='Ver modelo preenchido: '+f.label;bar.appendChild(b)});
-  wrap.appendChild(bar);
+  const bubble=wrap.querySelector('.bubble');
+  const col=document.createElement('div');col.className='msg-col';
+  bubble.replaceWith(col);col.appendChild(bubble);col.appendChild(bar);
 }
 function closeFormModel(){const d=document.getElementById('formModelDialog');if(d)d.hidden=true;formModelState=null}
 async function downloadFormModel(){
