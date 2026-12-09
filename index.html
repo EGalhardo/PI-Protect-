@@ -849,6 +849,13 @@ button.top-profile{background:none;border:0;padding:0;cursor:pointer;font:inheri
 .nav-btn.nav-logout:hover{background:#FDECEC;color:#B42318}
 .logout-overlay{position:fixed;inset:0;z-index:1200;background:rgba(10,20,40,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .logout-overlay[hidden]{display:none!important}
+/* Chat: nome escolhido ao criar uma nova conversa. */
+.conv-name-dialog label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+.conv-name-dialog input{display:block;width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;margin:0 0 6px}
+.conv-name-dialog input:focus-visible{outline:2px solid #315B91;outline-offset:2px}
+.conv-name-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px}
+.conv-name-error{color:#B42318;font-size:13px;margin:6px 0 0!important}
+html[data-theme="dark"] .conv-name-dialog input{background:#040D1F;color:#E7EEF8;border-color:#17375E}
 .logout-dialog{background:#fff;color:var(--ink);border-radius:16px;padding:24px;width:min(380px,100%);box-shadow:0 20px 50px rgba(10,20,40,.3)}
 .logout-dialog h3{margin:0 0 8px;font-size:18px}
 .logout-dialog p{margin:0 0 20px;color:#5C687B;line-height:1.5}
@@ -1169,7 +1176,7 @@ html[data-theme="dark"] .gp .gp-n{background:#E7EEF8!important;color:#040D1F!imp
       <div class="guide-flow" id="guideFlow" hidden></div>
     </section>
     <section class="page" id="page-chat">
-      <div class="chat-toolbar"><button class="btn btn-secondary" onclick="newConversation()"><span id="resetIcon"></span> Nova Conversa</button></div>
+      <div class="chat-toolbar"><button class="btn btn-secondary" onclick="openNewConversation()"><span id="resetIcon"></span> Nova Conversa</button></div>
       <div class="chat-layout"><div class="card chat-card"><div class="chat-header"><div class="chat-header-identity"><div class="assistant-avatar" id="botIcon"></div><div class="assistant-title"><strong>Assistente PI</strong><small><i class="online" id="chatOnlineDot"></i><span id="chatStatus">A verificar o serviço de IA…</span></small></div></div><div class="chat-header-controls"><label class="conversation-select-wrap" for="conversationSelect"><span class="conversation-select-label">Conversas</span><select class="conversation-select" id="conversationSelect" aria-label="Seleccionar conversa"></select></label><button class="btn btn-secondary conversation-remove" type="button" id="removeConversation" aria-label="Remover a conversa selecionada">Remover</button></div></div><div class="chat-messages" id="messages" aria-live="polite"></div><p class="voice-note" id="voiceNote" role="status" hidden></p><form class="chat-compose" id="chatForm"><input id="chatInput" placeholder="Pergunte sobre um activo de PI ou formulário…" autocomplete="off" aria-label="A sua pergunta"><button class="voice-btn" type="button" id="micBtn" aria-label="Falar" aria-pressed="false" title="Falar"><span id="micIcon"></span></button><button class="voice-btn" type="button" id="speakBtn" aria-label="Ler respostas em voz alta" aria-pressed="false" title="Ler respostas em voz alta"><span id="speakIcon"></span></button><button class="send-btn" type="submit" aria-label="Enviar"><span id="sendIcon"></span></button></form></div></div><p class="chat-footnote">As perguntas da FAQ são respondidas no navegador. As restantes mensagens são enviadas ao serviço de IA através do servidor do app. Evite partilhar segredos técnicos ou dados pessoais desnecessários. As respostas são orientativas. Confirme requisitos e decisões junto da entidade competente.</p>
     </section>
     <section class="page" id="page-documents">
@@ -1257,6 +1264,7 @@ html[data-theme="dark"] .gp .gp-n{background:#E7EEF8!important;color:#040D1F!imp
     <footer class="filled-model-footer"><a class="btn btn-secondary" id="filledFormOriginal" href="#" target="_blank" rel="noopener">Abrir formulário oficial em branco</a><button class="btn btn-primary" type="button" id="filledModelDone">Fechar</button></footer>
   </section>
 </div>
+<div class="logout-overlay" id="convNameDialog" hidden><form class="logout-dialog conv-name-dialog" id="convNameForm" role="dialog" aria-modal="true" aria-labelledby="convNameTitle"><h3 id="convNameTitle">Nova conversa</h3><p>Escolha um nome para identificar esta conversa na lista.</p><label for="convNameInput">Nome da conversa</label><input id="convNameInput" type="text" maxlength="80" placeholder="Ex.: Marca da minha loja" autocomplete="off"><p class="conv-name-error" id="convNameError" role="alert" hidden></p><div class="conv-name-actions"><button class="btn btn-secondary" type="button" id="convNameCancel">Cancelar</button><button class="btn btn-primary" type="submit" id="convNameOk">Criar conversa</button></div></form></div>
 <div class="logout-overlay" id="logoutConfirm" hidden><div class="logout-dialog" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle"><h3 id="logoutConfirmTitle">Confirmar LogOut</h3><p>Pretende fazer LogOut da sua conta?</p><div class="logout-actions"><button class="btn btn-secondary" type="button" id="logoutCancel">Cancelar</button><button class="btn btn-primary" type="button" id="logoutConfirmButton">Sim, fazer LogOut</button></div></div></div>
 <div class="logout-overlay" id="formModelDialog" hidden><div class="form-model-dialog" role="dialog" aria-modal="true" aria-labelledby="formModelTitle"><div class="form-model-head"><div><p class="form-model-entity" id="formModelEntity"></p><h3 id="formModelTitle"></h3></div><button type="button" class="icon-button" id="formModelClose" aria-label="Fechar">×</button></div><p class="form-model-banner">Modelo preenchido com os dados desta conversa. Não é submetido nem guardado. Os campos sem dado ficam «a confirmar».</p><div class="form-model-body" id="formModelBody"></div><div class="form-model-foot" id="formModelFoot" hidden><p class="form-model-note" id="formModelMsg" role="status" aria-live="polite"></p><button type="button" class="btn btn-primary" id="formModelDownload">Descarregar Word (.docx)</button></div></div></div>
 <div class="logout-overlay" id="sourceDialog" hidden><div class="form-model-dialog source-dialog" role="dialog" aria-modal="true" aria-labelledby="sourceTitle"><div class="form-model-head"><div><p class="form-model-entity" id="sourceEntity"></p><h3 id="sourceTitle"></h3></div><button type="button" class="icon-button" id="sourceClose" aria-label="Fechar">×</button></div><p class="form-model-banner" id="sourceMeta"></p><iframe class="source-frame" id="sourceFrame" title="Pré-visualização do documento" hidden></iframe><p class="form-model-note" id="sourceNote" hidden></p><div class="form-model-foot source-actions"><a class="btn btn-secondary" id="sourceOpen" target="_blank" rel="noopener">Abrir original</a><a class="btn btn-primary" id="sourceDownload" download>Descarregar original</a><a class="form-source-link" id="sourceOfficial" target="_blank" rel="noopener">Fonte oficial</a></div></div></div>
@@ -1596,7 +1604,27 @@ document.getElementById('conversationSelect').addEventListener('change',event=>{
     }
   });
 })();
-function newConversation(){if(chatBusy)return;chatSessionId=newSessionId();ensureConversation(chatSessionId);saveConversationIndex();renderConversationList();showWelcome();document.getElementById('chatInput').focus()}
+function newConversation(title,id){if(chatBusy)return;chatSessionId=id||newSessionId();const t=(title||'').trim()||'Nova conversa';const item=ensureConversation(chatSessionId,t);item.title=t;item.updatedAt=Date.now();saveConversationIndex();renderConversationList();showWelcome();document.getElementById('chatInput').focus()}
+function openNewConversation(){if(chatBusy)return;const d=document.getElementById('convNameDialog');if(!d)return newConversation();document.getElementById('convNameInput').value='';const e=document.getElementById('convNameError');e.hidden=true;e.textContent='';d.hidden=false;document.getElementById('convNameInput').focus()}
+function closeNewConversation(){const d=document.getElementById('convNameDialog');if(d)d.hidden=true}
+document.getElementById('convNameCancel').addEventListener('click',closeNewConversation);
+document.getElementById('convNameDialog').addEventListener('click',e=>{if(e.target.id==='convNameDialog')closeNewConversation()});
+document.getElementById('convNameForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const name=document.getElementById('convNameInput').value.replace(/\s+/g,' ').trim().slice(0,80);
+  const err=document.getElementById('convNameError'),ok=document.getElementById('convNameOk');
+  const id=newSessionId();
+  ok.disabled=true;err.hidden=true;
+  try{
+    const r=await fetch('/api/conversations',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:id,title:name})});
+    if(r.status===401)return sessionExpired();
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(data.detail||'Não foi possível criar a conversa. Tente novamente.');
+    newConversation(name||'Nova conversa',id);
+    closeNewConversation();
+  }catch(x){err.textContent=x.message||'Não foi possível criar a conversa.';err.hidden=false}
+  finally{ok.disabled=false}
+});
 function setChatStatus(ready,text){window.piAiReady=!!ready;const label=document.getElementById('chatStatus'),dot=document.getElementById('chatOnlineDot');if(label)label.textContent=text;if(dot){dot.style.background=ready?'#49b876':'#e2a04b';dot.title=ready?'IA disponível':'Configuração da API pendente'}}
 async function checkAiStatus(){try{const r=await fetch('/api/status');if(!r.ok)throw new Error('Serviço indisponível');const s=await r.json();setChatStatus(!!s.ready,s.ready?'Assistente disponível':'Serviço de IA por configurar');return s}catch(e){setChatStatus(false,'Serviço IA indisponível');return null}}
 checkAiStatus();

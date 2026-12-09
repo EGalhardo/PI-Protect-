@@ -983,6 +983,26 @@ def save_local_turn(session_id: str, body: TurnIn, request: Request, response: R
     return {"ok": True}
 
 
+class ConversationCreateIn(BaseModel):
+    sessionId: str = Field(min_length=8, max_length=100)
+    title: str = Field(default="", max_length=120)
+
+
+@app.post("/api/conversations")
+def conversation_create(body: ConversationCreateIn, request: Request, response: Response) -> dict[str, Any]:
+    """Cria uma conversa nova com o nome escolhido pelo utilizador (sem nome, usa o predefinido)."""
+    token, uid, _ = _require_user(request, response)
+    cid = _check_conversation_id(body.sessionId)
+    title = re.sub(r"\s+", " ", body.title or "").strip()[:80] or CONVERSATION_DEFAULT_TITLE
+    row = _ensure_own_conversation(token, uid, cid)
+    if row.get("title") != title:
+        r = _sb_request("PATCH", "/rest/v1/conversations", token=token, params={"id": f"eq.{cid}", "user_id": f"eq.{uid}"},
+                        json_body={"title": title}, prefer="return=minimal")
+        if r.status_code not in (200, 204):
+            raise HTTPException(status_code=502, detail="Não foi possível guardar o nome da conversa. Tente novamente.")
+    return {"id": cid, "title": title}
+
+
 @app.post("/api/reset")
 def reset(body: ResetRequest, request: Request, response: Response) -> dict[str, bool]:
     token, uid, _ = _require_user(request, response)
