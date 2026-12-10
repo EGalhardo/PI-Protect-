@@ -2274,8 +2274,7 @@ const filledModelFallbackIndex=3;
 function guessFilledModelIndex(){const category=selectedNiceClass?'Marcas':browseFilter;return Object.prototype.hasOwnProperty.call(filledModelByCategory,category)?filledModelByCategory[category]:filledModelFallbackIndex}
 function openFilledFormExamples(){
  const modal=document.getElementById('filledFormExamplesModal');if(!modal)return;
- renderFilledFormModel(guessFilledModelIndex());
- window.filledModelReturnFocus=document.activeElement;modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('filled-model-open');document.getElementById('filledModelClose').focus();requestAnimationFrame(()=>{const frame=document.getElementById('filledFormPreviewFrame');if(frame?.contentDocument?.documentElement)fitActualFormFrame(frame)});
+ window.filledModelReturnFocus=document.activeElement;modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('filled-model-open');renderFilledFormModel(guessFilledModelIndex());document.getElementById('filledModelClose').focus();requestAnimationFrame(()=>{const frame=document.getElementById('filledFormPreviewFrame');if(frame?.contentDocument?.documentElement)fitActualFormFrame(frame)});
 }
 function closeFilledFormExamples(){const modal=document.getElementById('filledFormExamplesModal');if(!modal||modal.hidden)return;modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.classList.remove('filled-model-open');window.filledModelReturnFocus?.focus?.()}
 document.getElementById('filledModelClose').addEventListener('click',closeFilledFormExamples);
@@ -2715,7 +2714,7 @@ function guideLink(title,sub,icon,row){
  return `<a class="guide-card alt${row?' row':''}" href="${GUIDE_CONTACT}" target="_blank" rel="noopener">${icon?`<span class="gi">${ic(icon,18)}</span>`:''}<span class="gbody"><span class="gt">${escapeModelText(title)}</span><span class="gs">${escapeModelText(sub)}</span></span></a>`;
 }
 const empty=t=>`<div class="gp-empty">${escapeModelText(t)}</div>`;
-const panel=(n,title,body)=>`<section class="gp gp-p${n}"><div class="gp-h"><span class="gp-n">${n}</span><span class="gp-t">${escapeModelText(title)}</span></div><div class="gp-b">${body}</div></section>`;
+const panel=(n,title,body)=>{const num=(!guide.type||isMarca())?n:(n===6?4:n);return `<section class="gp gp-p${n}"><div class="gp-h"><span class="gp-n">${num}</span><span class="gp-t">${escapeModelText(title)}</span></div><div class="gp-b">${body}</div></section>`};
 
 function progresso(){
  if(!guide.type)return 1;
@@ -2796,7 +2795,7 @@ function renderGuide(){
  const passos=isMarca()||!guide.type?PASSOS_MARCA:PASSOS_OUTROS;
  const atual=progresso();
  const vista=Math.min(guide.view||atual,atual);const bar=passos.map((s,i)=>{const n=i+1;const cls=n===vista?'on':n<atual?'done':'';return `<span class="gs-item ${cls}"><span class="gs-n">${n}</span>${s}</span>`+(i<passos.length-1?'<span class="gs-sep" aria-hidden="true">›</span>':'')}).join('');
- const paineisGuia=[painel1(),painel2(),painel3(),painel4(),painel5(),painel6()];
+ const paineisGuia=isMarca()||!guide.type?[painel1(),painel2(),painel3(),painel4(),painel5(),painel6()]:[painel1(),painel2(),painel3(),painel6()];
 // Um passo de cada vez: mostra só o painel da etapa visível.
  const board=paineisGuia[vista-1]||'';const total=passos.length;const navAnt=vista>1;const navSeg=vista<atual;
  el.innerHTML=`<div class="gs-bar" aria-label="Passos">${bar}</div><div class="guide-board">${board}</div><nav class="guide-nav" aria-label="Navegação entre etapas"><button type="button" class="btn btn-secondary" data-act="nav-back" ${navAnt?'':'disabled'}>← Voltar</button><span class="guide-nav-pos">Passo ${vista} de ${total}</span><button type="button" class="btn btn-primary" data-act="nav-next" ${navSeg?'':'disabled'}>Avançar →</button></nav><p class="guide-foot">Outras modalidades (patente, modelo, desenho, direito de autor, nome, recompensa, indicação geográfica e segredo): o painel 2 mostra os grupos e o painel 3 os exemplos, sem campos de texto. O painel 6 mostra o formulário sugerido quando existe, ou o guia de contacto. Conteúdo informativo e orientativo; não constitui aconselhamento jurídico.</p>`;
@@ -2804,8 +2803,7 @@ function renderGuide(){
 
 function guideShowModel(index){
  const modal=document.getElementById('filledFormExamplesModal');if(!modal)return;
- renderFilledFormModel(index);
- window.filledModelReturnFocus=document.activeElement;modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('filled-model-open');document.getElementById('filledModelClose').focus();
+ window.filledModelReturnFocus=document.activeElement;modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('filled-model-open');renderFilledFormModel(index);document.getElementById('filledModelClose').focus();
  requestAnimationFrame(()=>{const frame=document.getElementById('filledFormPreviewFrame');if(frame?.contentDocument?.documentElement)fitActualFormFrame(frame)});
 }
 function setDiscoverMode(mode){
