@@ -579,6 +579,12 @@ html[data-theme="dark"] .actual-form-shell{background:#1A3562;border-color:#1737
 .doc-view-shell{overflow:auto!important;overscroll-behavior:contain;cursor:grab}
 .doc-view-shell.is-panning{cursor:grabbing;user-select:none}
 .doc-view-shell .actual-form-frame{display:block;flex:none;max-width:none}
+html:not([data-theme="dark"]) .content .doc-row .status.blue{background:#FFFFFF;color:#0B1F46;border:1px solid #C3CBD6}
+html:not([data-theme="dark"]) .content .doc-row .status.blue svg{stroke:#0B1F46}
+html:not([data-theme="dark"]) .content .doc-row.selected .status.blue{background:#0B1F46;color:#FFFFFF;border-color:#0B1F46}
+html:not([data-theme="dark"]) .content .doc-row.selected .status.blue svg{stroke:#FFFFFF}
+html[data-theme="dark"] .content .doc-row .status.blue{background:#1A3562!important;color:#C9D9F0!important;border:1px solid #3A5070}
+html[data-theme="dark"] .content .doc-row.selected .status.blue{background:#1E4C8A!important;color:#FFFFFF!important;border-color:#1E4C8A}
 
 
 /* Home activity dashboard */
