@@ -1571,7 +1571,7 @@ document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDef
 document.getElementById('browseCount').insertAdjacentHTML('beforeend','');
 const newSessionId=()=>{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')};
 /* Chat (especificação): limites, estado de envio, aviso de privacidade, rascunho, fontes seguras. */
-const CHAT_MAX_CHARS=4000, CHAT_COUNT_FROM=3500, CHAT_TIMEOUT_MS=60000, CHAT_SOURCE_HOSTS=['iapi.gov.ao','gue.gov.ao'];
+const CHAT_MAX_CHARS=4000, CHAT_COUNT_FROM=3500, CHAT_TIMEOUT_MS=90000, CHAT_SOURCE_HOSTS=['iapi.gov.ao','gue.gov.ao'];
 let chatAbort=null, chatUid='', loadSeq=0, newConvTrigger=null;
 function chatAckKey(){return 'piChatAck:'+(chatUid||'anon')}
 function chatAcknowledged(){try{return localStorage.getItem(chatAckKey())==='1'}catch(e){return true}}
