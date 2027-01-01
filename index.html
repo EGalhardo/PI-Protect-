@@ -1632,18 +1632,6 @@ function updateConversationMeta(id,userText,hasMessages){const item=ensureConver
 let chatBusy=false;
 let formModelState=null;
 const welcomeMessage='Olá! Sou o teu assistente de Propriedade Intelectual. Conta-me, em termos gerais, o que faz o teu projecto, se tem nome ou logótipo e se já o divulgaste ou vendeste. Não partilhes pormenores confidenciais. As respostas são orientativas.';
-const MODEL_FORMS=[
- {id:'busca_marca',re:/Pedido de Exame de Anterioridade/i,label:'Pedido de Exame de Anterioridade (IAPI)'}
-];
-function attachFormButtons(wrap,text,formId){
-  const found=MODEL_FORMS.filter(f=>f.id===formId);
-  if(!found.length)return;
-  const bar=document.createElement('div');bar.className='form-model-actions';
-  found.forEach(f=>{const b=document.createElement('button');b.type='button';b.className='form-model-chip';b.dataset.formId=f.id;b.textContent='Ver modelo preenchido: '+f.label;bar.appendChild(b)});
-  const bubble=wrap.querySelector('.bubble');
-  const col=document.createElement('div');col.className='msg-col';
-  bubble.replaceWith(col);col.appendChild(bubble);col.appendChild(bar);
-}
 function closeFormModel(){const d=document.getElementById('formModelDialog');if(d)d.hidden=true;formModelState=null}
 async function downloadFormModel(){
   const st=formModelState,msg=document.getElementById('formModelMsg'),btn=document.getElementById('formModelDownload');
@@ -1711,7 +1699,7 @@ function renderBotText(el,t){
   });
 }
 function chatLoaderHtml(){return '<span class="chat-loader" role="status" aria-live="polite"><span class="chat-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sr-only">A responder…</span></span>'}
-function addMessage(who,text,formId){const wrap=document.createElement('div');wrap.className='msg '+(who==='user'?'user':'');wrap.innerHTML=`${who==='bot'?`<span class="mini-avatar">${ic('spark',13)}</span>`:''}<div class="bubble"></div>`;const bubble=wrap.querySelector('.bubble');if(who==='bot')renderBotText(bubble,text);else bubble.textContent=text;if(who==='bot')attachFormButtons(wrap,text,formId);document.getElementById('messages').appendChild(wrap);wrap.scrollIntoView({block:'end',behavior:'smooth'});return wrap}
+function addMessage(who,text,formId){const wrap=document.createElement('div');wrap.className='msg '+(who==='user'?'user':'');wrap.innerHTML=`${who==='bot'?`<span class="mini-avatar">${ic('spark',13)}</span>`:''}<div class="bubble"></div>`;const bubble=wrap.querySelector('.bubble');if(who==='bot')renderBotText(bubble,text);else bubble.textContent=text;document.getElementById('messages').appendChild(wrap);wrap.scrollIntoView({block:'end',behavior:'smooth'});return wrap}
 function showWelcome(){const box=document.getElementById('messages');box.replaceChildren();addMessage('bot',welcomeMessage)}
 function sessionExpired(draft){if(draft)saveChatDraft(draft);notify('A tua sessão expirou. Inicia sessão novamente.');setTimeout(()=>location.reload(),1500)}
 async function initChatForAccount(){
@@ -1826,12 +1814,20 @@ async function checkAiStatus(){try{const r=await fetch('/api/status');if(!r.ok)t
 checkAiStatus();
 function appendSourceLinks(wrap,sources){
   if(!Array.isArray(sources))return;
+  const bubble=wrap.querySelector('.bubble');
+  const forms=sources.filter(x=>x&&typeof x==='object'&&typeof x.formId==='string'&&/^[a-z_]{3,40}$/.test(x.formId)&&!x.formId.startsWith('_'));
+  if(forms.length){
+    const fbox=document.createElement('div');fbox.className='source-list form-rec';
+    const ftitle=document.createElement('strong');ftitle.textContent='Formulários recomendados';ftitle.style.cssText='font-size:11px';fbox.appendChild(ftitle);
+    forms.forEach(f=>{const btn=document.createElement('button');btn.type='button';btn.className='form-model-chip';btn.dataset.formId=f.formId;btn.textContent='Ver formulário: '+String(f.title||f.formId).slice(0,120);fbox.appendChild(btn)});
+    bubble.appendChild(fbox);
+  }
   const usable=sources.map(x=>(x&&typeof x==='object')?{title:String(x.title||'Documento de referência'),href:safeSourceUrl(x.href),officialUrl:safeSourceUrl(x.officialUrl)}:null).filter(x=>x&&(x.href||x.officialUrl));
   if(!usable.length)return;
   const box=document.createElement('div');box.className='source-list';
   const title=document.createElement('strong');title.textContent='Documentos de referência';title.style.cssText='font-size:11px';box.appendChild(title);
   usable.forEach(source=>{const btn=document.createElement('button');btn.type='button';btn.className='source-chip';btn.textContent=source.title;btn.addEventListener('click',()=>openSourceModel(source));box.appendChild(btn)});
-  wrap.querySelector('.bubble').appendChild(box);
+  bubble.appendChild(box);
 }
 const SOURCE_FORM_IDS={registro:'registo_marca',busca:'busca_marca',obras:'obra_senadiac',informacao:'informacao',averbamento:'averbamento',juncao:'juncao',criacao:'criacao'};
 const formValuesCache=new Map();
@@ -1970,7 +1966,6 @@ async function submitChat(text,retry){
     if(chatSessionId!==sid){updateConversationMeta(sid,text,true);return}
     pending.querySelector('.bubble').textContent=chatPlainText(data.answer)||'O serviço não devolveu texto.';
     speakText(data.answer);
-    attachFormButtons(pending,data.answer||'',data.formId);
     appendSourceLinks(pending,data.sources);
     if(data.saved===false)addChatNote(pending,'A resposta não ficou guardada na tua conta. Copia-a antes de sair.');
     updateConversationMeta(sid,text,true);
