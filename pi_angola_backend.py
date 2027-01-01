@@ -68,8 +68,22 @@ FORM_NAME_PATTERNS = {
     "juncao": re.compile(r"Pedido de Junção|Junção de Documentos", re.IGNORECASE),
 }
 NO_EVIDENCE_NOTE = ("Não foram encontrados excertos relevantes na base documental para esta pergunta. "
-                    "Diz isso ao utilizador. Não apresentes requisitos, taxas nem prazos como certos; "
-                    "indica que devem ser confirmados junto do IAPI ou do SENADIAC.")
+                    "Diz isso ao utilizador, em duas ou três frases. Não indiques formulários, passos, requisitos, taxas nem prazos, "
+                    "nem conhecimento próprio sobre procedimentos. Indica apenas a entidade competente "
+                    "(IAPI para marcas, logótipos, patentes, modelos e desenhos; SENADIAC para obras intelectuais) "
+                    "e diz que deve confirmar junto dela antes de agir.")
+NO_EVIDENCE_ANSWER = ("Não encontrei informação oficial na base documental sobre isto, por isso não consigo indicar "
+                      "formulários, taxas, prazos nem requisitos com segurança. Para marcas e logótipos, a entidade competente é o IAPI; "
+                      "para obras intelectuais, o SENADIAC. Confirma directamente com essa entidade antes de agir. "
+                      "A decisão cabe à entidade competente e isto não substitui aconselhamento jurídico.")
+_NO_EVIDENCE_BAD_RE = re.compile(r"\b\d+\s*(dias|meses|anos)\b|(AKZ|Kz)\b|\d{1,3}(?:[ .]\d{3})+[.,]\d{2}", re.IGNORECASE)
+
+
+def _guard_no_evidence(answer: str) -> str:
+    """Sem excertos, a resposta não pode trazer formulários, taxas nem prazos vindos do conhecimento do modelo."""
+    if any(p.search(answer) for p in FORM_NAME_PATTERNS.values()) or _NO_EVIDENCE_BAD_RE.search(answer):
+        return NO_EVIDENCE_ANSWER
+    return answer
 _CHAT_LOCK = threading.Lock()
 _CHAT_RATE: dict[str, list[float]] = {}
 _CHAT_DONE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
@@ -159,6 +173,7 @@ def _stem(token: str) -> str:
 
 # Sinónimos da linguagem do utilizador para os termos dos documentos (chaves sem acentos).
 _SYNONYMS = {
+    "logomarca": "marca", "logomarcas": "marca", "logotipo": "marca", "logotipos": "marca", "logo": "marca",
     "custa": "taxa", "custo": "taxa", "custos": "taxa", "quanto": "taxa", "preco": "taxa", "precos": "taxa",
     "valor": "taxa", "valores": "taxa", "pagar": "taxa", "pagamento": "taxa", "emolumento": "taxa",
     "emolumentos": "taxa", "tarifa": "taxa", "taxas": "taxa",
@@ -588,7 +603,7 @@ def _load_history_with_sources(token: str, uid: str, cid: str, limit: int = 200)
     for row in reversed(rows):
         sources = row.get("sources") if isinstance(row.get("sources"), list) else []
         content = str(row.get("content", ""))
-        out.append({"role": row["role"], "content": content, "sources": sources[:12] + (_form_refs_for_answer(content) if row["role"] == "assistant" else []),
+        out.append({"role": row["role"], "content": content, "sources": sources[:12] + (_form_refs_for_answer(content) if row["role"] == "assistant" and sources else []),
                     "formId": _form_id_for_answer(content) if row["role"] == "assistant" else None})
     return out
 
@@ -617,6 +632,9 @@ FEE_QUERY_EXTRA = " taxa registo renovação produto classe"
 PI_TOPIC_RE = re.compile(r"\b(marca|marcas|patente|patentes|registo|registar|direito|autor|musica|obra|obras|desenho|modelo|invencao|inventei|invento|software|programa|logotipo|logomarca|nome|formulario|iapi|senadiac|segredo|indicacao|criacao|inovacao|licenca|averbamento|busca|anterioridade|propriedade|intelectual|escrevi|livro|criei|criar)\b")
 
 
+PROTECT_QUESTION_RE = re.compile(r"\bproteg\w*|\bprotecao\b|\bprotecc\w*")
+
+
 def _retrieve_for_question(user_text: str) -> list[dict[str, str]]:
     """Recupera excertos; em perguntas de custos, acrescenta os termos das taxas para não perder a tabela oficial.
     Uma pergunta de custos sem nenhum tema de propriedade intelectual não recebe taxas do IAPI."""
@@ -624,6 +642,9 @@ def _retrieve_for_question(user_text: str) -> list[dict[str, str]]:
     folded = _fold(user_text)
     if FEE_QUESTION_RE.search(folded) and not PI_TOPIC_RE.search(folded):
         return []
+    if not matches and PI_TOPIC_RE.search(folded) and PROTECT_QUESTION_RE.search(folded):
+        # «Como proteger…» em PI significa, na prática, registar: tenta de novo com esse termo.
+        matches = retrieve(user_text + " registo", min_score=MIN_RELEVANCE)
     if not matches or not FEE_QUESTION_RE.search(folded):
         return matches
     fee_matches = retrieve(user_text + FEE_QUERY_EXTRA, min_score=MIN_RELEVANCE)
@@ -777,10 +798,15 @@ async def chat(body: ChatRequest, request: Request, response: Response) -> dict[
             matches = _retrieve_for_question(user_text)
             included, evidence = _build_evidence(matches)
             refs = _unique_source_refs(included)
+            if not included:
+                # Não propagar formulários nem valores sem base documental.
+                refs = []
             current_input = user_text + ("\n\n" + evidence if evidence else "\n\n" + NO_EVIDENCE_NOTE)
             input_messages = _bounded_history(history, current_input)
             answer, _response_model, _response_provider = await _call_assistant(input_messages)
             answer = _postprocess_answer((answer or "").strip(), evidence)
+            if not included:
+                answer = _guard_no_evidence(answer)
         if len(answer) > ANSWER_MAX_CHARS:
             answer = answer[:ANSWER_MAX_CHARS].rsplit(" ", 1)[0].rstrip() + "\n\n[Resposta cortada por limite de tamanho. Pede a continuação.]"
         saved = True
@@ -789,7 +815,7 @@ async def chat(body: ChatRequest, request: Request, response: Response) -> dict[
         except HTTPException:
             saved = False  # a resposta existe: entrega-a e avisa que não ficou guardada
         result: dict[str, Any] = {
-            "answer": answer, "sources": refs + _form_refs_for_answer(answer), "model": "Assistente PI", "provider": "Assistente PI",
+            "answer": answer, "sources": refs + (_form_refs_for_answer(answer) if refs else []), "model": "Assistente PI", "provider": "Assistente PI",
             "guided": False, "simulated": False, "formId": _form_id_for_answer(answer), "saved": saved,
         }
         if key is not None:
