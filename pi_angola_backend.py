@@ -770,6 +770,7 @@ _KZ_IN_ANSWER_RE = re.compile(r"\d{1,3}(?:\.?\s?\d{3})*,\d{2}\s?Kz")
 _DURATION_IN_ANSWER_RE = re.compile(r"\(?(\d+)\)?\s*(anos?|meses|dias)\b", re.IGNORECASE)
 _LAW_IN_ANSWER_RE = re.compile(r"\b(?:lei|decreto)\b[^\n]{0,30}?(\d+\s*/\s*\d+)", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ«])")
+_LAW_NOTE = "O diploma aplicável deve ser confirmado junto da entidade competente."
 _UNSUPPORTED_NOTE = ("Os prazos, valores ou diplomas que não constam dos documentos oficiais "
                      "ficam por confirmar junto da entidade competente.")
 
@@ -783,6 +784,7 @@ def _drop_unsupported(answer: str, evidence: str) -> str:
     ev_has_lei = "lei" in ev.lower()
     kept: list[str] = []
     dropped = False
+    law_note = False
     for line in answer.split("\n"):
         kept_parts: list[str] = []
         for sentence in _SENTENCE_SPLIT_RE.split(line):
@@ -797,7 +799,12 @@ def _drop_unsupported(answer: str, evidence: str) -> str:
                 if re.sub(r"\s", "", m.group(1)) not in ev_laws:
                     bad = True
             if re.search(r"\b(lei|decreto)\b", sentence, re.IGNORECASE) and not _LAW_IN_ANSWER_RE.search(sentence):
-                bad = True
+                # Diploma sem número: em vez de deixar a resposta vazia, diz que deve ser confirmado.
+                if not law_note:
+                    kept_parts.append(_LAW_NOTE)
+                    law_note = True
+                dropped = True
+                continue
             if bad:
                 dropped = True
                 continue
