@@ -1529,7 +1529,7 @@ IAPI_COMMON_REQUIREMENTS = [
 # Tramitação de qualquer modalidade (IAPI, «Requisitos por modalidade e minuta», p. 3).
 # Valores em kwanzas: formato 11. 176,00Kz (ponto nos milhares, vírgula nos centavos, Kz no fim).
 _KZ_WORD = r"(?:AKZ|Kz|KZ|kz|kwanzas?|Kwanzas?)"
-_KZ_AMOUNT_RE = re.compile(r"(\d[\d .,]*\d|\d)\s*" + _KZ_WORD + r"\b\.?")
+_KZ_AMOUNT_RE = re.compile(r"(\d[\d .,]*\d|\d)\s*" + _KZ_WORD + r"\b")
 _AMOUNT_RE = re.compile(r"(?<![\w/.,])(?:\d{1,3}(?:[ .]\d{3})+(?:[.,]\d{2})?|\d+[.,]\d{2})(?![\w/]|[.,]\d|\s*Kz)")
 _FEE_LINE_RE = re.compile(r"taxa|custa|valor|registo|renova|emolument|pagar|por cada|classe adicional|Kz", re.IGNORECASE)
 
