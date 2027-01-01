@@ -66,6 +66,7 @@ SUPABASE_CONFIGURED = bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY and SUPABAS
 app = FastAPI(title="PI Angola · Assistente IA", version="0.4.0")
 app.mount("/assets", StaticFiles(directory=ROOT / "assets", check_dir=False), name="app-assets")
 app.mount("/docs", StaticFiles(directory=DOC_ROOT, check_dir=False), name="official-documents")
+app.mount("/images", StaticFiles(directory=ROOT / "images", check_dir=False), name="app-images")
 
 # Per-process, short-lived chat state. It is deliberately not persisted to disk.
 session_lock = threading.RLock()
