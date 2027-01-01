@@ -3109,6 +3109,12 @@ html[data-theme="dark"] #guideFlow .gs-item.on .gs-n{background:#FFFFFF!importan
 html:not([data-theme="dark"]) #guideFlow .gs{color:#4A5568!important}
 html:not([data-theme="dark"]) #guideFlow .guide-card.alt,html:not([data-theme="dark"]) #guideFlow .guide-card.alt .gt{color:#0B1F46!important}
 html[data-theme="dark"] #guideFlow .btn-secondary{background:#1A3562!important;color:#FFFFFF!important;border-color:#C9D9F0!important}
+/* Desktop: tabuleiro ocupa a largura toda; cartões distribuídos uniformemente; resultado em 2 colunas equilibradas. */
+#guideFlow .guide-board{grid-template-columns:minmax(0,1fr)!important}
+#guideFlow .guide-board > .gq-title{grid-column:1 / -1}
+#guideFlow .guide-board:has(> .gr-sec){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#guideFlow .guide-board:has(> .gr-sec) > .gr-sec{min-width:0}
+@container (max-width:939px){#guideFlow .guide-board:has(> .gr-sec){grid-template-columns:minmax(0,1fr)!important}}
 .gq-title{font-size:18px;margin:0 0 12px;color:#0B1F46}
 .gq-label{display:block;font-weight:700;margin:12px 0 6px;color:#0B1F46}
 .gq-input,.gq-text{width:100%;min-height:44px;padding:10px 12px;border:1px solid #6B7A8F;border-radius:10px;font:inherit;color:#17243A;background:#fff;box-sizing:border-box}
