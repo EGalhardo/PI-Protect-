@@ -859,7 +859,7 @@ button.top-profile{background:none;border:0;padding:0;cursor:pointer;font:inheri
 .profile-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:900;min-width:176px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(10,20,40,.18);padding:6px;display:flex;flex-direction:column}
 .profile-menu[hidden]{display:none!important}
 .profile-menu-item{border:0;background:transparent;color:inherit;text-align:left;padding:11px 12px;border-radius:9px;font-weight:600;font-size:14px;cursor:pointer}
-.profile-menu-item:hover,.profile-menu-item:focus-visible{background:#F3F6FA;outline:none}/* Indicador de ligação na appbar (página Início), copiado do VendaCar */
+.profile-menu-item:hover,.profile-menu-item:focus-visible{background:#F3F6FA;outline:none}/* Indicador de ligação na appbar, copiado do VendaCar */
 .status-ligacao{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;color:#168b55;font-size:12px;font-weight:800;letter-spacing:.4px;line-height:1;white-space:nowrap}
 .status-ligacao[hidden]{display:none}
 .status-ligacao-visual{position:relative;display:block;width:16px;height:16px;flex:0 0 16px}
@@ -2945,7 +2945,7 @@ window.piI18n={I18N,setLang,applyAll,get current(){return current}};
 })();
 </script>
 <script>
-/* Indicador de ligação na appbar: visível só na página Início (ponto a pulsar, ONLINE/OFFLINE). */
+/* Indicador de ligação na appbar, em todas as páginas (ponto a pulsar, ONLINE/OFFLINE). */
 (function(){
   const el=document.getElementById('statusLigacao');
   const txt=document.getElementById('statusLigacaoTexto');
@@ -2971,15 +2971,10 @@ window.piI18n={I18N,setLang,applyAll,get current(){return current}};
     txt.textContent=on?PT[0]:PT[1];
     window.piI18n.applyAll(el,window.piI18n.current);
   }
-  function paginaInicio(){
-    const home=document.getElementById('page-home');
-    el.hidden=!(home&&home.classList.contains('active'));
-  }
   window.addEventListener('online',atualizar);
   window.addEventListener('offline',atualizar);
-  window.addEventListener('app:pagechange',paginaInicio);
+  el.hidden=false;
   atualizar();
-  paginaInicio();
 })();
 </script>
 </body></html>
