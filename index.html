@@ -1105,6 +1105,9 @@ html[data-theme="dark"] .gp .gp-n{background:#E7EEF8!important;color:#040D1F!imp
 #authFlow .auth-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 #authFlow .auth-loader .auth-progress{width:min(100%,230px)}
 #authFlow .auth-brand{margin-bottom:14px}
+/* Ecrã de entrada: só uma logomarca visível. O ecrã de carregamento (com a sua logomarca e barra) fica oculto quando o atributo hidden está definido, mesmo com classes de ecrã ativo. */
+#authFlow [hidden]{display:none!important}
+#authFlow .auth-loader[hidden]{display:none!important}
 .sidebar .brand-logo{max-width:208px}
 @media(max-width:700px){.mobile-logo{width:160px!important;max-width:46vw}}
 .feature-slide--brand .feature-media img{width:min(54%,380px);height:auto;max-width:none;max-height:none;object-fit:contain;border:0}
