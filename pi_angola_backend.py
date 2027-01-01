@@ -610,6 +610,33 @@ def _save_turn(token: str, uid: str, cid: str, question: str, answer: str, sourc
                 json_body=patch, prefer="return=minimal")
 
 
+FEE_QUESTION_RE = re.compile(r"\b(custa|custo|custos|taxa|taxas|quanto|preco|precos|valor|valores|pagar|emolumento|emolumentos)\b", re.IGNORECASE)
+FEE_QUERY_EXTRA = " taxa registo renovação produto classe"
+
+
+PI_TOPIC_RE = re.compile(r"\b(marca|marcas|patente|patentes|registo|registar|direito|autor|musica|obra|obras|desenho|modelo|invencao|inventei|invento|software|programa|logotipo|logomarca|nome|formulario|iapi|senadiac|segredo|indicacao|criacao|inovacao|licenca|averbamento|busca|anterioridade|propriedade|intelectual|escrevi|livro|criei|criar)\b")
+
+
+def _retrieve_for_question(user_text: str) -> list[dict[str, str]]:
+    """Recupera excertos; em perguntas de custos, acrescenta os termos das taxas para não perder a tabela oficial.
+    Uma pergunta de custos sem nenhum tema de propriedade intelectual não recebe taxas do IAPI."""
+    matches = retrieve(user_text, min_score=MIN_RELEVANCE)
+    folded = _fold(user_text)
+    if FEE_QUESTION_RE.search(folded) and not PI_TOPIC_RE.search(folded):
+        return []
+    if not matches or not FEE_QUESTION_RE.search(folded):
+        return matches
+    fee_matches = retrieve(user_text + FEE_QUERY_EXTRA, min_score=MIN_RELEVANCE)
+    merged: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in fee_matches[:4] + matches:
+        key = item["source"] + "|" + item["text"][:80]
+        if key not in seen:
+            seen.add(key)
+            merged.append(item)
+    return merged[:6]
+
+
 def _form_ids_for_answer(text: str) -> list[str]:
     """Formulários citados na resposta, pela ordem em que aparecem."""
     found = []
@@ -747,7 +774,7 @@ async def chat(body: ChatRequest, request: Request, response: Response) -> dict[
             refs = []
             answer = FIRST_GREETING_REPLY
         else:
-            matches = retrieve(user_text, min_score=MIN_RELEVANCE)
+            matches = _retrieve_for_question(user_text)
             included, evidence = _build_evidence(matches)
             refs = _unique_source_refs(included)
             current_input = user_text + ("\n\n" + evidence if evidence else "\n\n" + NO_EVIDENCE_NOTE)
