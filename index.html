@@ -782,6 +782,16 @@ html[data-theme="dark"] .source-chip{color:#A9C8F5}
 html[data-theme="dark"] .source-frame{border-color:#17375E}
 .form-model-chip{padding:7px 11px;border:1px solid #AFC2DD;border-radius:999px;background:#EAF0F7;color:#142D52;font-size:11px;font-weight:700;cursor:pointer}
 .form-model-chip:hover{background:#DCE6F2}
+.form-model-dialog.form-model-wide{width:min(980px,100%)}
+.form-model-frame{display:block;width:100%;height:min(72vh,680px);min-height:420px;border:1px solid #D8E0EB;border-radius:10px;background:#e9edf3;margin:0 0 10px}
+.form-model-zoom{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;font-size:12px}
+.form-model-zoom button{padding:4px 10px;min-width:34px}
+.form-model-zoom span{min-width:48px;text-align:center;color:#5C687B}
+html[data-theme="dark"] .form-model-frame{border-color:#17375E}
+@media(max-width:700px){.form-model-dialog.form-model-wide{padding:10px}}
+html:not([data-theme="dark"]) #formModelDialog :is(.status.blue,.status.green){background:#0B1F46;color:#FFFFFF;border-color:#0B1F46}
+html:not([data-theme="dark"]) #formModelDialog :is(.status.blue,.status.green) svg{stroke:#FFFFFF}
+html[data-theme="dark"] .form-model-zoom span{color:#B9C6D8}
 .form-model-chip:focus-visible,.form-model-dialog button:focus-visible{outline:2px solid #315B91;outline-offset:2px}
 html[data-theme="dark"] .form-model-dialog{background:#142D52;color:#E7EEF8;border-color:#17375E}
 html[data-theme="dark"] .form-model-banner{background:#1A3562;color:#B9C6D8}
@@ -1343,7 +1353,7 @@ html[data-theme="dark"] .gp .gp-n{background:#E7EEF8!important;color:#040D1F!imp
 </div>
 <div class="logout-overlay" id="convNameDialog" hidden><form class="logout-dialog conv-name-dialog" id="convNameForm" role="dialog" aria-modal="true" aria-labelledby="convNameTitle"><h3 id="convNameTitle">Nova conversa</h3><p>Escolha um nome para identificar esta conversa na lista.</p><label for="convNameInput">Nome da conversa</label><input id="convNameInput" type="text" maxlength="80" placeholder="Ex.: Marca da minha loja" autocomplete="off"><p class="conv-name-error" id="convNameError" role="alert" hidden></p><div class="conv-name-actions"><button class="btn btn-secondary" type="button" id="convNameCancel">Cancelar</button><button class="btn btn-primary" type="submit" id="convNameOk">Criar conversa</button></div></form></div>
 <div class="logout-overlay" id="logoutConfirm" hidden><div class="logout-dialog" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle"><h3 id="logoutConfirmTitle">Confirmar LogOut</h3><p>Pretende fazer LogOut da sua conta?</p><div class="logout-actions"><button class="btn btn-secondary" type="button" id="logoutCancel">Cancelar</button><button class="btn btn-primary" type="button" id="logoutConfirmButton">Sim, fazer LogOut</button></div></div></div>
-<div class="logout-overlay" id="formModelDialog" hidden><div class="form-model-dialog" role="dialog" aria-modal="true" aria-labelledby="formModelTitle"><div class="form-model-head"><div><p class="form-model-entity" id="formModelEntity"></p><h3 id="formModelTitle"></h3></div><button type="button" class="icon-button" id="formModelClose" aria-label="Fechar">×</button></div><p class="form-model-banner">Modelo preenchido com os dados desta conversa. Não é submetido nem guardado. Os campos sem dado ficam «a confirmar».</p><div class="form-model-body" id="formModelBody"></div><div class="form-model-foot" id="formModelFoot" hidden><p class="form-model-note" id="formModelMsg" role="status" aria-live="polite"></p><button type="button" class="btn btn-primary" id="formModelDownload">Descarregar Word (.docx)</button></div></div></div>
+<div class="logout-overlay" id="formModelDialog" hidden><div class="form-model-dialog form-model-wide" role="dialog" aria-modal="true" aria-labelledby="formModelTitle"><div class="form-model-head" style="justify-content:flex-end;margin-bottom:6px"><button type="button" class="icon-button" id="formModelClose" aria-label="Fechar">×</button></div><p class="form-model-banner">Modelo preenchido com os dados desta conversa. Não é submetido nem guardado. Os campos sem dado ficam «a confirmar».</p><div class="form-model-body" id="formModelBody"></div></div></div>
 <div class="logout-overlay" id="sourceDialog" hidden><div class="form-model-dialog source-dialog" role="dialog" aria-modal="true" aria-labelledby="sourceTitle"><div class="form-model-head"><div><p class="form-model-entity" id="sourceEntity"></p><h3 id="sourceTitle"></h3></div><button type="button" class="icon-button" id="sourceClose" aria-label="Fechar">×</button></div><p class="form-model-banner" id="sourceMeta"></p><iframe class="source-frame" id="sourceFrame" title="Pré-visualização do documento" hidden></iframe><p class="form-model-note" id="sourceNote" hidden></p><div class="form-model-foot source-actions"><a class="btn btn-secondary" id="sourceOpen" target="_blank" rel="noopener">Abrir original</a><a class="btn btn-primary" id="sourceDownload" download>Descarregar original</a><a class="form-source-link" id="sourceOfficial" target="_blank" rel="noopener">Fonte oficial</a></div></div></div>
 <div class="logout-overlay" id="removeConfirm" hidden><div class="logout-dialog" role="dialog" aria-modal="true" aria-labelledby="removeConfirmTitle"><h3 id="removeConfirmTitle">Remover conversa</h3><p>Remover esta conversa e todas as suas mensagens? Esta acção não pode ser desfeita.</p><div class="logout-actions"><button class="btn btn-secondary" type="button" id="removeCancel">Cancelar</button><button class="btn btn-primary" type="button" id="removeConfirmButton">Sim, remover</button></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1650,12 +1660,163 @@ async function downloadFormModel(){
   }catch(e){msg.textContent=e.message||'Não foi possível gerar o ficheiro.'}
   finally{btn.disabled=false}
 }
+/* «Ver formulário» no chat: mostra o mesmo HTML da página Documentos, preenchido com os dados desta conversa.
+   Sem dado, o campo fica «a confirmar» (a amarelo). Campos que a conversa não recolhe ficam em branco. */
+const CHAT_FORM_PREVIEW={registo_marca:'registro',busca_marca:'busca',obra_senadiac:'obras',criacao:'criacao',averbamento:'averbamento',informacao:'informacao',juncao:'juncao'};
+const FM_OPEN='\uE000',FM_PENDING='\uE001',FM_CLOSE='\uE002';
+const FM_BLANK_RE=/[\s:–—-]*(?:\.{2,}|…{2,}|_{2,})/;
+const FM_LEAD_RE=/^[\s:–—-]*/;
+const FM_NAME_LINE_RE=/^\s*NOME\s*(?=[:….]|_)/;
+const FM_PAGE_CSS='.fm-val{background:#eaf0f7;color:#0b1f46;font-weight:700;padding:0 3px;border-left:3px solid #315b91;border-radius:2px}.fm-pending{background:#fff4dc;color:#7a4b00;font-style:italic;padding:0 3px;border-radius:2px}';
+function fmWrap(value){const t=String(value??'').replace(/[\uE000-\uE002]/g,'').replace(/\s+/g,' ').trim();return t?FM_OPEN+t+FM_CLOSE:FM_PENDING+'a confirmar'+FM_CLOSE}
+function fmRootOf(doc){return doc.querySelector('main.sheet')||doc.body}
+function fmFindEl(doc,needle,occ=0){const root=fmRootOf(doc),n=normaliseFormText(needle);let list=[...root.querySelectorAll('p')].filter(p=>normaliseFormText(p.textContent).includes(n));if(!list.length)list=[...root.querySelectorAll('td,th,pre')].filter(p=>normaliseFormText(p.textContent).includes(n));return list[occ]||null}
+function fmFindRe(doc,re,occ=0){const list=[...fmRootOf(doc).querySelectorAll('p')].filter(p=>re.test(p.textContent));return list[occ]||null}
+/* Preenche o espaço pontilhado (ou «…») logo a seguir ao rótulo. Sem espaço na mesma linha, usa a linha seguinte; sem nada, acrescenta no fim. */
+function fmFill(doc,label,value,opts={}){
+  const {occ=0,whole=false,re=null}=opts;
+  const el=re?fmFindRe(doc,re,occ):fmFindEl(doc,label,occ);
+  if(!el)return false;
+  const raw=el.textContent;
+  let pos=-1;
+  if(re){const m=re.exec(raw);if(m)pos=m.index+m[0].length}
+  else{const at=raw.toLocaleUpperCase('pt').indexOf(label.toLocaleUpperCase('pt'));if(at>=0)pos=at+label.length}
+  const blankAt=(text,from)=>{const m=FM_BLANK_RE.exec(text.slice(from));if(!m||m.index>4)return null;const lead=FM_LEAD_RE.exec(m[0])[0].length;return{start:from+m.index+lead,end:whole?text.length:from+m.index+m[0].length}};
+  if(pos>=0){const r=blankAt(raw,pos);if(r){el.textContent=raw.slice(0,r.start)+' '+fmWrap(value)+raw.slice(r.end);return true}}
+  const ns=el.nextElementSibling;
+  if(ns&&!ns.querySelector('p,td')){const nr=ns.textContent;const r=blankAt(nr,0);if(r){ns.textContent=nr.slice(0,r.start)+' '+fmWrap(value)+nr.slice(r.end);return true}}
+  el.textContent=raw.replace(/\s+$/,'')+' '+fmWrap(value);
+  return true;
+}
+/* Marca a opção (caixa «-», «( )», «[ ]») com [X] se selecionada, [ ] se não. */
+function fmMark(doc,label,selected,occ=0){
+  const el=fmFindEl(doc,label,occ);if(!el)return false;
+  const raw=el.textContent;const at=raw.toLocaleUpperCase('pt').indexOf(label.toLocaleUpperCase('pt'));if(at<0)return false;
+  const bm=/(?:\(\s*\)|\[\s*\]|-)\s*$/.exec(raw.slice(0,at));
+  const start=bm?at-bm[0].length:at;
+  const tok=selected?FM_OPEN+'[X]'+FM_CLOSE:'[ ]';
+  el.textContent=raw.slice(0,start)+tok+' '+raw.slice(at);
+  return true;
+}
+/* Lista numerada (produtos ou serviços): preenche as linhas «1.», «2»… depois do cabeçalho. */
+function fmList(doc,startLabel,items){
+  const root=fmRootOf(doc);const start=fmFindEl(doc,startLabel,0);if(!start)return false;
+  const leaves=[...root.querySelectorAll('p,td')].filter(el=>!el.querySelector('p,td'));
+  const from=leaves.indexOf(start);if(from<0)return false;
+  const slots=leaves.slice(from+1).filter(el=>/^\s*\d+\.?\s*$/.test(el.textContent)).slice(0,7);
+  slots.slice(0,Math.max(1,items.length)).forEach((el,i)=>{el.textContent=(i+1)+'. '+fmWrap(items[i]??'')});
+  return true;
+}
+function fillChatFormHtml(previewKey,values){
+  const raw=formPreviews[previewKey];if(!raw)return '';
+  const doc=new DOMParser().parseFromString(raw,'text/html');
+  const v=k=>String(values[k]??'').replace(/\s+/g,' ').trim();
+  const V={name:v('name'),address:v('address'),municipality:v('municipality'),province:v('province'),locality:[v('municipality'),v('province')].filter(Boolean).join(', '),phone:v('phone'),email:v('email'),classe:v('classe'),sign_name:v('sign_name'),sign_type:v('sign_type').toLowerCase(),collective:v('collective').toLowerCase(),products:v('products'),title:v('title'),description:v('description'),genre:v('genre'),created:v('created_date'),link:v('link').toLowerCase(),published:v('published').toLowerCase()};
+  const base=()=>{
+    fmFill(doc,'NOME OU DENOMINAÇÃO SOCIAL',V.name,{occ:0});
+    fmFill(doc,'ENDEREÇO',V.address,{occ:0});
+    fmFill(doc,'LOCALIDADE',V.locality,{occ:0});
+    fmFill(doc,'TELEFONE',V.phone,{occ:0});
+    fmFill(doc,'EMAIL',V.email,{occ:0});
+    fmFill(doc,'',V.name,{re:FM_NAME_LINE_RE});
+    fmMark(doc,'MARCA',true);
+  };
+  if(previewKey==='registro'||previewKey==='busca'||previewKey==='informacao'){
+    base();
+    if(/colet/.test(V.collective)){fmMark(doc,'MARCA COLECTIVA',true);fmMark(doc,'MARCA INDIVIDUAL',false)}
+    else if(/individ/.test(V.collective)){fmMark(doc,'MARCA INDIVIDUAL',true);fmMark(doc,'MARCA COLECTIVA',false)}
+    if(V.sign_type){[['NOMINATIVA',/nominativ/],['FIGURATIVA',/figurativ/],['MISTA',/mist/]].forEach(([o,re])=>fmMark(doc,o,re.test(V.sign_type)))}
+    fmFill(doc,'CLASSE',V.classe);
+    if(previewKey==='registro'){fmList(doc,'PRODUTOS OU SERVIÇOS',V.products?V.products.split(/\s*;\s*/).filter(Boolean):[])}
+    if(previewKey!=='informacao'){const h=fmFindEl(doc,'REPRODUÇÃO',0);if(h){h.textContent=h.textContent.replace(/\s+$/,'')+' · Sinal: '+fmWrap(V.sign_name)}}
+  }else if(previewKey==='averbamento'||previewKey==='juncao'){
+    base();
+  }else if(previewKey==='criacao'){
+    const pre=doc.querySelector('pre');
+    if(pre){
+      let text=pre.textContent;
+      const ins=(marker,lines)=>{const at=text.toLocaleUpperCase('pt').indexOf(marker.toLocaleUpperCase('pt'));if(at<0)return;const nl=text.indexOf('\n',at);const pos=nl<0?text.length:nl;text=text.slice(0,pos)+'\n'+lines.map(l=>'    '+l).join('\n')+text.slice(pos)};
+      ins('3- REQUERENTE (71) NOME E MORADA',['Nome: '+fmWrap(V.name),'Morada: '+fmWrap([V.address,V.locality].filter(Boolean).join(', ')),'Tel/Fax: '+fmWrap(V.phone)+'   E-mail: '+fmWrap(V.email)]);
+      ins('4- EPÍGRAFE',['Título: '+fmWrap(V.title)]);
+      pre.textContent=text;
+    }
+  }else if(previewKey==='obras'){
+    fmFill(doc,'TÍTULO DA OBRA:',V.title,{whole:true});
+    fmFill(doc,'DATA DA CRIAÇÃO:',V.created,{whole:true});
+    const root=fmRootOf(doc);
+    const g=V.genre;let matched=false;
+    if(g){const ng=normaliseFormText(g);const hit=[...root.querySelectorAll('p')].find(p=>normaliseFormText(p.textContent)===ng);if(hit){hit.textContent=FM_OPEN+'[X] '+hit.textContent.trim()+FM_CLOSE;matched=true}}
+    const gh=fmFindEl(doc,'Género da Obra',0);
+    if(gh&&!matched){gh.textContent=gh.textContent.replace(/\s+$/,'')+' · Género: '+fmWrap(g)}
+    const pub=/n(ão|ao)|in[eé]dit/.test(V.published)?false:(/sim|publica/.test(V.published)?true:null);
+    if(pub===null){const el=fmFindEl(doc,'A OBRA Intelectual é',0);if(el)el.textContent=el.textContent.replace(/\s+$/,'')+' · Situação: '+fmWrap('')}
+    else{fmMark(doc,'Publicada',pub===true);fmMark(doc,'Inédita',pub===false)}
+    fmFill(doc,'NOME:',V.name,{occ:0});
+    fmFill(doc,'ENDEREÇO COMPLETO',V.address);
+    fmFill(doc,'MUNICÍPIO:',V.municipality);
+    fmFill(doc,'PROVINCIA:',V.province);
+    fmFill(doc,'TELEFONE:',V.phone);
+    fmFill(doc,'E-MAIL/SITE:',V.email);
+    if(/autor/.test(V.link)){fmMark(doc,'Autor(a)',true);fmMark(doc,'Cessionário(a)',false)}
+    else if(/cession/.test(V.link)){fmMark(doc,'Autor(a)',false);fmMark(doc,'Cessionário(a)',true)}
+    else{const el=fmFindEl(doc,'VINCULO COM A OBRA',0);if(el)el.textContent=el.textContent.replace(/\s+$/,'')+' · Vínculo: '+fmWrap('')}
+    const dh=fmFindEl(doc,'RESUMIDA DA OBRA',0);
+    if(dh){const p=doc.createElement('p');p.className='para';p.textContent=fmWrap(V.description);dh.insertAdjacentElement('afterend',p)}
+  }
+  const style=doc.createElement('style');style.textContent=FM_PAGE_CSS;doc.head.appendChild(style);
+  let html='<!doctype html>'+doc.documentElement.outerHTML;
+  html=html.replace(/([\uE000\uE001])([^\uE002]*)\uE002/g,(m,open,val)=>`<span class="${open===FM_PENDING?'fm-pending':'fm-val'}">${val}</span>`).replace(/[\uE000-\uE002]/g,'');
+  return html;
+}
+/* Visualizador do diálogo do chat. Mesmo algoritmo do visualizador da página Documentos (zoom −/+, Ajustar página, Largura, 100%, arrasto e Ctrl + roda),
+   com IDs próprios para não alterar a página Documentos. Os elementos são criados a cada abertura, por isso as ligações são feitas em cada render. */
+function createDocViewer(ids){
+  const $=id=>document.getElementById(id);
+  const st={mode:'width',scale:1,W:794,H:1123,pageH:1123};
+  const shell=()=>$(ids.shell),frame=()=>$(ids.frame);
+  const doc=()=>{const d=frame()?.contentDocument;return d&&d.documentElement&&d.body?d:null};
+  const measure=d=>{const root=d.documentElement,sheet=d.querySelector('.sheet'),page=d.querySelector('.page')||sheet;root.style.zoom='1';st.W=Math.max(root.scrollWidth,d.body.scrollWidth,sheet?Math.ceil(sheet.getBoundingClientRect().width):0,1);st.H=Math.max(root.scrollHeight,d.body.scrollHeight,1);st.pageH=page?Math.ceil(page.getBoundingClientRect().height):st.H};
+  const inner=()=>{const s=shell(),cs=getComputedStyle(s);return{w:s.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),h:s.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)}};
+  const sync=()=>{const set=(id,on)=>{const b=$(id);if(b)b.setAttribute('aria-pressed',String(on))};set(ids.fitPage,st.mode==='page');set(ids.fitWidth,st.mode==='width');set(ids.reset,st.mode==='manual'&&Math.abs(st.scale-1)<.001)};
+  const apply=()=>{const d=doc(),f=frame();if(!d||!f)return;measure(d);const box=inner(),availW=Math.max(160,box.w-2);let s=st.scale;if(st.mode==='width')s=Math.min(1,availW/st.W);else if(st.mode==='page')s=Math.min(1,availW/st.W,Math.max(120,box.h-2)/st.pageH);st.scale=Math.max(.25,Math.min(3,s));d.documentElement.style.zoom=String(st.scale);f.style.width=`${Math.max(availW,Math.ceil(st.W*st.scale)+2)}px`;f.style.height=`${Math.ceil(st.H*st.scale)+4}px`;f.style.minHeight='0px';const lab=$(ids.level);if(lab)lab.textContent=`${Math.round(st.scale*100)}%`;sync()};
+  const setZoom=(mode,scale)=>{const s=shell();if(!s)return;const cx=(s.scrollLeft+s.clientWidth/2)/Math.max(1,s.scrollWidth),cy=(s.scrollTop+s.clientHeight/2)/Math.max(1,s.scrollHeight);st.mode=mode;if(scale!=null)st.scale=scale;apply();if(mode==='page'){s.scrollTop=0;s.scrollLeft=0;return}s.scrollLeft=cx*s.scrollWidth-s.clientWidth/2;s.scrollTop=cy*s.scrollHeight-s.clientHeight/2};
+  let drag=null;
+  const cursor=c=>{const d=doc();if(d)d.body.style.cursor=c;const s=shell();if(s)s.style.cursor=c};
+  const panStart=e=>{if(e.button!==0||(e.pointerType&&e.pointerType!=='mouse'))return;const s=shell();drag={x:e.screenX,y:e.screenY,l:s.scrollLeft,t:s.scrollTop};s.classList.add('is-panning');cursor('grabbing');e.preventDefault()};
+  const panMove=e=>{if(!drag)return;const s=shell();s.scrollLeft=drag.l-(e.screenX-drag.x);s.scrollTop=drag.t-(e.screenY-drag.y)};
+  const panEnd=()=>{if(!drag)return;drag=null;const s=shell();if(s)s.classList.remove('is-panning');cursor('grab')};
+  const wheel=e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();setZoom('manual',st.scale*(e.deltaY<0?1.1:1/1.1))};
+  let winBound=false,ro=null;
+  const bindDoc=d=>{if(!d||d.__dvBound)return;d.__dvBound=true;d.addEventListener('pointerdown',panStart);d.addEventListener('pointermove',panMove);d.addEventListener('pointerup',panEnd);d.addEventListener('pointercancel',panEnd);d.addEventListener('wheel',wheel,{passive:false})};
+  const init=()=>{const d=doc();if(!d)return;bindDoc(d);cursor('grab');requestAnimationFrame(()=>{apply();requestAnimationFrame(apply)})};
+  /* Chamar depois de cada render: liga os elementos novos. */
+  const bind=()=>{
+    const s=shell(),t=$(ids.tools);
+    if(s&&!s.__dvShell){s.__dvShell=true;s.addEventListener('pointerdown',panStart);s.addEventListener('wheel',wheel,{passive:false})}
+    if(t&&!t.__dvTools){t.__dvTools=true;t.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id===ids.zoomIn)setZoom('manual',st.scale*1.25);else if(b.id===ids.zoomOut)setZoom('manual',st.scale/1.25);else if(b.id===ids.reset)setZoom('manual',1);else if(b.id===ids.fitPage)setZoom('page');else if(b.id===ids.fitWidth)setZoom('width')})}
+    if(!winBound){winBound=true;window.addEventListener('pointermove',panMove);window.addEventListener('pointerup',panEnd);window.addEventListener('pointercancel',panEnd);window.addEventListener('resize',()=>{if(doc())apply()},{passive:true})}
+    if(s&&'ResizeObserver' in window){if(!ro)ro=new ResizeObserver(()=>{if(doc())apply()});ro.disconnect();ro.observe(s)}
+  };
+  const reset=()=>{st.mode='width';st.scale=1};
+  return {apply,init,bind,reset};
+}
+const DOCV_CHAT=createDocViewer({shell:'chatDocShell',frame:'chatDocFrame',tools:'chatDocTools',level:'chatDocZoomLevel',fitPage:'chatDocFitPage',fitWidth:'chatDocFitWidth',reset:'chatDocZoomReset',zoomIn:'chatDocZoomIn',zoomOut:'chatDocZoomOut'});
+/* Cartão de pré-visualização: a mesma marcação e as mesmas classes do cartão «Pré-visualização do formulário» da página Documentos. */
+function chatDocCardMarkup(d,formId){
+  const e=escapeModelText;
+  return `<div class="card doc-preview form-model-card" style="height:min(68vh,700px)">`
+   +`<div class="card-head"><div><div class="eyebrow" style="margin-bottom:5px">Pré-visualização do formulário</div><h2 id="formModelTitle">${e(d.title)}</h2><p class="sub doc-preview-meta" id="formModelEntity">${e(d.meta)}</p></div><span class="status ${e(d.color)}" id="chatDocStatus"><i class="status-dot"></i>${e(d.status)} · ${e(d.format)}</span></div>`
+   +`<div class="doc-view-tools" id="chatDocTools" role="group" aria-label="Controlos de visualização do formulário">`
+   +`<button type="button" id="chatDocZoomOut" class="btn btn-secondary" aria-label="Reduzir zoom" title="Reduzir zoom">−</button><span id="chatDocZoomLevel" aria-live="polite">100%</span><button type="button" id="chatDocZoomIn" class="btn btn-secondary" aria-label="Ampliar zoom" title="Ampliar zoom">+</button><button type="button" id="chatDocFitPage" class="btn btn-secondary" aria-label="Ajustar página" title="Ajustar página">Ajustar página</button><button type="button" id="chatDocFitWidth" class="btn btn-secondary" aria-label="Ajustar à largura" title="Ajustar à largura">Largura</button><button type="button" id="chatDocZoomReset" class="btn btn-secondary" aria-label="Repor zoom a 100%" title="Repor zoom a 100%">100%</button>`
+   +`</div>`
+   +`<div class="actual-form-shell doc-view-shell" id="chatDocShell" title="Arraste para percorrer o formulário"><iframe class="actual-form-frame" id="chatDocFrame" title="${e(d.title)} — preenchido com os dados desta conversa"></iframe></div>`
+   +`<div class="paper-actions actual-form-actions"><a class="btn btn-secondary" id="chatDocOpen" href="${e(d.original)}" target="_blank" rel="noopener"><span id="chatDocEditIcon"></span> Abrir original</a><button type="button" class="btn btn-primary" id="formModelDownload" data-form-id="${e(formId)}"><span id="chatDocDownloadIcon"></span> Descarregar Word (.docx)</button><a class="form-source-link" id="chatDocSource" href="${e(d.source)}" target="_blank" rel="noopener">Fonte oficial</a></div>`
+   +`</div><p class="form-model-note" id="formModelMsg" role="status" aria-live="polite"></p>`;
+}
 async function openFormModel(formId){
   const dialog=document.getElementById('formModelDialog'),body=document.getElementById('formModelBody');
-  const title=document.getElementById('formModelTitle'),entity=document.getElementById('formModelEntity');
   const sid=chatSessionId;
-  title.textContent='Modelo preenchido';entity.textContent='';formModelState=null;
-  document.getElementById('formModelFoot').hidden=true;document.getElementById('formModelMsg').textContent='';
+  formModelState=null;
   body.innerHTML='<p class="form-model-note">A preencher o modelo com os dados desta conversa…</p>';
   dialog.hidden=false;
   document.getElementById('formModelClose')?.focus();
@@ -1663,10 +1824,23 @@ async function openFormModel(formId){
     const r=await fetch(`/api/conversations/${encodeURIComponent(sid)}/forms/${encodeURIComponent(formId)}`,{credentials:'same-origin'});
     const data=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(data.detail||'Não foi possível gerar o modelo. Tenta novamente.');
-    title.textContent=data.label;entity.textContent=data.entity;
-    formModelState={formId,sid,values:Object.fromEntries(data.fields.map(f=>[f.key,f.value||'']))};
-    document.getElementById('formModelFoot').hidden=false;
-    const aviso=data.aiUnavailable?'<p class="form-model-banner">A IA está temporariamente indisponível. Os campos ficam «a confirmar» e pode voltar a tentar mais tarde.</p>':'';body.innerHTML=aviso+data.fields.map(f=>{const has=!!f.value;return `<div class="form-model-row"><span class="form-model-label">${escapeModelText(f.label)}</span><span class="form-model-value${has?' filled':' todo'}">${has?escapeModelText(f.value):'a confirmar'}</span></div>`}).join('');
+    const values=Object.fromEntries(data.fields.map(f=>[f.key,f.value||'']));
+    formModelState={formId,sid,values};
+    const aviso=data.aiUnavailable?'<p class="form-model-banner">A IA está temporariamente indisponível. Os campos ficam «a confirmar» e pode voltar a tentar mais tarde.</p>':'';
+    const previewKey=CHAT_FORM_PREVIEW[formId];
+    const original=previewKey?docs.find(d=>d.previewKey===previewKey):null;
+    if(original&&formPreviews[previewKey]){
+      const html=fillChatFormHtml(previewKey,values);
+      body.innerHTML=aviso+chatDocCardMarkup(original,formId);
+      setIcon('chatDocEditIcon','edit');setIcon('chatDocDownloadIcon','download');
+      DOCV_CHAT.reset();
+      DOCV_CHAT.bind();
+      const frame=document.getElementById('chatDocFrame');
+      frame.addEventListener('load',()=>{DOCV_CHAT.init()});
+      frame.srcdoc=html;
+    }else{
+      body.innerHTML=aviso+data.fields.map(f=>`<div class="form-model-row"><span class="form-model-label">${escapeModelText(f.label)}</span><span class="form-model-value${f.value?' filled':' todo'}">${escapeModelText(f.value||'a confirmar')}</span></div>`).join('');
+    }
   }catch(e){body.innerHTML='';const p=document.createElement('p');p.className='form-model-note';p.textContent=e.message;body.appendChild(p)}
 }
 document.addEventListener('click',e=>{

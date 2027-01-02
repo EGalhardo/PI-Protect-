@@ -650,7 +650,7 @@ FEE_QUERY_EXTRA = " taxa registo renovação produto classe"
 PI_TOPIC_RE = re.compile(r"\b(marca|marcas|patente|patentes|registo|registar|direito|autor|musica|obra|obras|desenho|modelo|invencao|inventei|invento|software|programa|logotipo|logomarca|nome|formulario|iapi|senadiac|segredo|indicacao|criacao|inovacao|licenca|averbamento|busca|anterioridade|propriedade|intelectual|escrevi|livro|criei|criar|desenhei|desenhos|design|insignia|aplicacao|aplicacoes|codigo|maquina|cadeira)\b")
 
 
-PROTECT_QUESTION_RE = re.compile(r"\bproteg\w*|\bprotecao\b|\bprotecc\w*")
+PROTECT_QUESTION_RE = re.compile(r"\bprote(?:g|j)\w*|\bprotecao\b|\bprotecc\w*")
 
 
 def _retrieve_for_question(user_text: str) -> list[dict[str, str]]:
@@ -698,14 +698,14 @@ def _form_refs_for_answer(text: str) -> list[dict[str, Any]]:
         spec = FORM_MODEL_FIELDS.get(form_id)
         if not spec or form_id not in FORM_SPECS:
             continue
-        if not FORM_SPECS[form_id].get("file"):
-            # Sem Word preenchível (ex.: criações, só PDF oficial): ligação ao PDF original.
+        # Cada formulário recomendado tem a sua ligação «Ver formulário» (o modelo preenchível ou a pré-visualização HTML).
+        refs.append({"title": spec.get("label", form_id), "href": "", "formId": form_id, "kind": "form"})
+        if form_id == "criacao" and not FORM_SPECS[form_id].get("file"):
+            # Além disso, o PDF oficial original (só PDF, sem campos Word).
             pdf = DOC_ROOT / "IAPI" / "originais" / "Pedidos_Criacoes_c4e2e1a047.pdf"
-            if form_id == "criacao" and pdf.is_file():
+            if pdf.is_file():
                 refs.append({"title": "Formulário de Pedidos de Criações e Inovações Industriais (PDF oficial)",
                              "href": "/docs/IAPI/originais/Pedidos_Criacoes_c4e2e1a047.pdf", "kind": "doc"})
-            continue
-        refs.append({"title": spec.get("label", form_id), "href": "", "formId": form_id, "kind": "form"})
     return refs
 
 
