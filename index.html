@@ -791,6 +791,16 @@ html[data-theme="dark"] .form-model-frame{border-color:#17375E}
 @media(max-width:700px){.form-model-dialog.form-model-wide{padding:10px}}
 html:not([data-theme="dark"]) #formModelDialog :is(.status.blue,.status.green){background:#0B1F46;color:#FFFFFF;border-color:#0B1F46}
 html:not([data-theme="dark"]) #formModelDialog :is(.status.blue,.status.green) svg{stroke:#FFFFFF}
+/* Cartão do Chat: aspeto da ilustração «tela formulario.png» (sem rótulo de secção, títulos e controlos maiores). Só no diálogo do Chat. */
+#formModelDialog .form-model-card .card-head h2{font:600 22px/1.25 'Manrope','DM Sans',sans-serif;letter-spacing:0}
+#formModelDialog .form-model-card .doc-preview-meta{font-size:12px;margin-top:6px}
+#formModelDialog .form-model-card .card-head .status{font-size:12px;padding:6px 14px;border-radius:999px}
+#formModelDialog .form-model-card .doc-view-tools{gap:10px;margin:2px 0 14px}
+#formModelDialog .form-model-card .doc-view-tools .btn{min-height:40px;padding:0 16px;font-size:14px;font-weight:600;border-radius:12px;background:#FFFFFF;color:#0B1F46;border:1px solid #C3CBD6}
+#formModelDialog .form-model-card #chatDocZoomLevel{min-width:52px;font-size:14px;font-weight:600}
+#formModelDialog .form-model-card .doc-view-shell{border-radius:12px}
+html[data-theme="dark"] #formModelDialog .form-model-card .doc-view-tools .btn{background:#1A3562;color:#E7EEF8;border-color:#3A5070}
+@media(max-width:700px){#formModelDialog .form-model-card .card-head h2{font-size:18px}#formModelDialog .form-model-card .doc-view-tools{gap:6px}#formModelDialog .form-model-card .doc-view-tools .btn{padding:0 11px;font-size:13px}}
 html[data-theme="dark"] .form-model-zoom span{color:#B9C6D8}
 .form-model-chip:focus-visible,.form-model-dialog button:focus-visible{outline:2px solid #315B91;outline-offset:2px}
 html[data-theme="dark"] .form-model-dialog{background:#142D52;color:#E7EEF8;border-color:#17375E}
@@ -1805,7 +1815,7 @@ const DOCV_CHAT=createDocViewer({shell:'chatDocShell',frame:'chatDocFrame',tools
 function chatDocCardMarkup(d,formId){
   const e=escapeModelText;
   return `<div class="card doc-preview form-model-card" style="height:min(68vh,700px)">`
-   +`<div class="card-head"><div><div class="eyebrow" style="margin-bottom:5px">Pré-visualização do formulário</div><h2 id="formModelTitle">${e(d.title)}</h2><p class="sub doc-preview-meta" id="formModelEntity">${e(d.meta)}</p></div><span class="status ${e(d.color)}" id="chatDocStatus"><i class="status-dot"></i>${e(d.status)} · ${e(d.format)}</span></div>`
+   +`<div class="card-head"><div><h2 id="formModelTitle">${e(d.title)}</h2><p class="sub doc-preview-meta" id="formModelEntity">${e(d.meta)}</p></div><span class="status ${e(d.color)}" id="chatDocStatus"><i class="status-dot"></i>${e(d.status)} · ${e(d.format)}</span></div>`
    +`<div class="doc-view-tools" id="chatDocTools" role="group" aria-label="Controlos de visualização do formulário">`
    +`<button type="button" id="chatDocZoomOut" class="btn btn-secondary" aria-label="Reduzir zoom" title="Reduzir zoom">−</button><span id="chatDocZoomLevel" aria-live="polite">100%</span><button type="button" id="chatDocZoomIn" class="btn btn-secondary" aria-label="Ampliar zoom" title="Ampliar zoom">+</button><button type="button" id="chatDocFitPage" class="btn btn-secondary" aria-label="Ajustar página" title="Ajustar página">Ajustar página</button><button type="button" id="chatDocFitWidth" class="btn btn-secondary" aria-label="Ajustar à largura" title="Ajustar à largura">Largura</button><button type="button" id="chatDocZoomReset" class="btn btn-secondary" aria-label="Repor zoom a 100%" title="Repor zoom a 100%">100%</button>`
    +`</div>`
